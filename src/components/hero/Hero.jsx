@@ -1,11 +1,12 @@
-import React, {useEffect, useRef } from 'react'
-import styled, {keyframes} from 'styled-components';
+import React, {useEffect, useRef, useState } from 'react'
+import styled from 'styled-components';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 
 import { Canvas, useFrame, useLoader } from '@react-three/fiber'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader'
 import cams from '../../assets/cam.glb'
+import archivePreview from '../../assets/images/webThree-preview.webp'
 
 export function Cam(props) {
   const ref = useRef ()
@@ -40,8 +41,18 @@ export function Cam(props) {
   )
 }
 
-function Hero() {
+function supportsWebGL() {
+  try {
+    const canvas=document.createElement('canvas');
+    const gl=canvas.getContext('webgl2') || canvas.getContext('webgl');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch (_) {return false;}
+}
 
+function Hero() {
+  const [webGL] = useState(supportsWebGL);
   useEffect(() => {
 
     AOS.init({duration: 2000});
@@ -58,7 +69,7 @@ function Hero() {
         {/* <HeroImage src={sample} data-aos="fade" data-aos-once="true" data-aos-delay="50"/> */}
         <Space></Space>
         <HeroImage data-aos="fade-left" data-aos-once="true" data-aos-duration="2500">
-        <Canvas >
+        {webGL ? <Canvas >
         <ambientLight intensity={0.1} />
         <spotLight
         position={[10, 15, 10]}
@@ -66,7 +77,7 @@ function Hero() {
         />
         <directionalLight color="purple" intensity={1} position={[6,0,5]} />
         <Cam />
-      </Canvas>
+      </Canvas> : <CameraFallback role="img" aria-label="Archived camera preview"/>}
       </HeroImage>
     </HeroContainer>
   )
@@ -142,3 +153,14 @@ const HeroImage = styled.div`
 `
 
 
+
+// Keep the archived layout accessible when its original interactive camera
+// cannot render. Capable browsers still use the unchanged 3D scene.
+const CameraFallback = styled.div`
+  position:absolute;
+  inset:0;
+  background: url(${archivePreview}) center/cover no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent 60%,black 69%);
+  mask-image:linear-gradient(90deg,transparent 60%,black 69%);
+  pointer-events:none;
+`;

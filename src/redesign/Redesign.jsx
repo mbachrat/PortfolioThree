@@ -9,6 +9,7 @@ import webThree from '../assets/images/webThree-preview.webp';
 import garage from '../assets/images/GarageBackground.webp';
 import './Redesign.css';
 import SilkBackdrop from './SilkBackdrop';
+import ArchiveFolder from './ArchiveFolder';
 
 const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
@@ -62,12 +63,7 @@ function About() {
 }
 function Archives() {
   return <main className="paper archive-paper"><Navigation/>
-    <section className="archive-gallery" aria-label="Previous website designs">
-      {archives.map(a => <article className="archive-card" key={a.name}>
-        {a.url.startsWith('/') ? <Link to={a.url}><img src={a.image} alt={a.name + ' preview'}/><span>{a.date}</span></Link>
-          : <a href={a.url} target="_blank" rel="noreferrer"><img src={a.image} alt={a.name + ' preview'}/><span>{a.date}</span></a>}
-      </article>)}
-    </section>
+    <ArchiveFolder archives={archives}/>
   </main>;
 }
 function Projects() {
