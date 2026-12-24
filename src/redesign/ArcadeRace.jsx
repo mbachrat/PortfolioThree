@@ -85,7 +85,7 @@ function MapPreview({track}){
 function ArcadeRace({onExit}){
   const canvas=useRef(null),joystick=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
-  const [trackId,setTrackId]=useState('overlook'),[victoryOpen,setVictoryOpen]=useState(false);
+  const [trackId,setTrackId]=useState('overlook'),[victoryOpen,setVictoryOpen]=useState(false),[winner,setWinner]=useState('bmw');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
   const [worldRecords,setWorldRecords]=useState({}),[onlineStatus,setOnlineStatus]=useState('loading'),[newWorldRecord,setNewWorldRecord]=useState(false);
   const [countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
@@ -124,8 +124,11 @@ function ArcadeRace({onExit}){
       const next={...bestRef.current,[s.track]:s.time};bestRef.current=next;
       saveBestTimes(next);setBestTimes(next);setNewRecord(true);
     }else setNewRecord(false);
-    // Only a genuine first place opens the winner's scene.
-    setVictoryOpen(!cars.some(c=>rivalsDistance(c,s.time)>s.distance));
+    // Use the same standings as the HUD, and identify the real leading
+    // rival if the player did not win. Every finish gets a celebration.
+    const ahead=cars.filter(c=>rivalsDistance(c,s.time)>s.distance)
+      .sort((a,b)=>rivalsDistance(b,s.time)-rivalsDistance(a,s.time));
+    setWinner(ahead[0]?.model||'bmw');setVictoryOpen(true);
     stageTo('finished');
     // Submit only actual completed races; local bests remain available offline.
     submitWorldRecord(s.track,s.time).then(({records,newRecord})=>{
@@ -284,7 +287,7 @@ function ArcadeRace({onExit}){
           <p>RACE PAUSED</p><h2>Paused</h2><span>Take a breather.</span>
           <button onClick={togglePause}>Resume</button><button className="race-garage-action" onClick={onExit}>Back to garage</button>
         </div></div>}
-        {stage==='finished'&&victoryOpen&&<ArcadeVictory track={trackId} time={time} worldRecord={worldRecords[trackId]} onlineStatus={onlineStatus} newWorldRecord={newWorldRecord} onContinue={()=>setVictoryOpen(false)} onExit={onExit}/>}
+        {stage==='finished'&&victoryOpen&&<ArcadeVictory track={trackId} winner={winner} place={place} time={time} worldRecord={worldRecords[trackId]} onlineStatus={onlineStatus} newWorldRecord={newWorldRecord} onContinue={()=>setVictoryOpen(false)} onExit={onExit}/>}
         {menu&&!victoryOpen&&<div className="race-menu-overlay"><section className="race-menu-panel" aria-label={stage==='finished'?'Race results and map selection':'Map selection'}>
           <div className="race-menu-heading"><div><p>MB / ARCADE · BMW M5</p><h1>{stage==='finished'?place+' Place':'Select circuit'}</h1></div><button className="race-menu-garage" onClick={onExit}>← Garage</button></div>
           {stage==='finished'?<div className="race-result-banner"><span>{newWorldRecord?'NEW WORLD RECORD':newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'}</span><strong>{time}s</strong><small>{tracks[trackId].name}</small></div>:<p className="race-menu-intro">CHOOSE YOUR TRACK · 3 LAPS</p>}
