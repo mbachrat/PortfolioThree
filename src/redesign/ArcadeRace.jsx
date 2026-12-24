@@ -4,7 +4,9 @@ import './ArcadeRace.css';
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wrap=(x,n)=>((x%n)+n)%n;
-const bend=z=>Math.sin(z*Math.PI*2/LAP)*180+Math.sin(z*Math.PI*6/LAP)*55;
+// Alternating sweeps and tighter S-bends; shared path for steering and projection.
+const ROAD_HALF=145;
+const bend=z=>165*Math.sin(z*Math.PI*4/LAP)+72*Math.sin(z*Math.PI*8/LAP+.7)+55*Math.sin(z*Math.PI*2/LAP);
 const fresh=()=>({distance:0,speed:0,lateral:0,time:0,steer:0,hit:0});
 const cars=[
   {offset:75,speed:148,lane:-.48,color:'#e28c49'},
@@ -53,7 +55,7 @@ function draw(ctx,s){
   const project=(d)=>{
     const k=clamp(39/(d+20),.018,1.8);
     const y=HORIZON+101*k;
-    const center=W/2+(bend(s.distance+d)-bend(s.distance))*k*1.15-s.lateral*173*k;
+    const center=W/2+(bend(s.distance+d)-bend(s.distance)-s.lateral*ROAD_HALF)*k*173/ROAD_HALF;
     return {y,center,half:173*k,k};
   };
   // Inverse perspective sampled per screen row: only ~90 bands, no textures/WebGL.
@@ -90,10 +92,10 @@ function draw(ctx,s){
 }
 function ArcadeRace({onExit}){
   const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready');
-  const [stage,setStage]=useState('ready'),[hud,setHud]=useState({speed:0,lap:1,time:0,place:4});
+  const [stage,setStage]=useState('ready'),[hud,setHud]=useState({speed:0,lap:1,time:0,place:4,off:false});
   const [pressed,setPressed]=useState({});
   const stageTo=x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});};
-  function start(){state.current=fresh();setHud({speed:0,lap:1,time:0,place:4});stageTo('running');}
+  function start(){state.current=fresh();setHud({speed:0,lap:1,time:0,place:4,off:false});stageTo('running');}
   function togglePause(){if(mode.current==='running')stageTo('paused');else if(mode.current==='paused')stageTo('running');}
   const hold=(key,val)=>{input.current[key]=val;setPressed(p=>({...p,[key]:val}));};
   const touch=key=>({onPointerDown:e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);hold(key,true);},onPointerUp:()=>hold(key,false),onPointerCancel:()=>hold(key,false),onLostPointerCapture:()=>hold(key,false)});
@@ -120,12 +122,16 @@ function ArcadeRace({onExit}){
       if(mode.current==='running'){
         const i=input.current;
         s.time+=dt; s.steer=Number(i.right)-Number(i.left);
-        const curve=(bend(s.distance+28)-bend(s.distance))/28;
-        s.lateral=clamp(s.lateral+s.steer*dt*1.45-curve*dt*s.speed/MAX*.91,-1.45,1.45);
-        const off=Math.abs(s.lateral)>.9;
-        const desired=i.brake?55:off?86:MAX;
-        s.speed=clamp(s.speed+clamp(desired-s.speed,-115*dt,75*dt),0,MAX);
-        s.distance+=s.speed*dt;
+        const off=Math.abs(s.lateral)>.82;
+        const desired=i.brake?55:off?58:MAX;
+        s.speed=clamp(s.speed+clamp(desired-s.speed,-150*dt,75*dt),0,MAX);
+        const nextDistance=s.distance+s.speed*dt;
+        // A straight steering input preserves the car's world heading. As the
+        // track bends away, only steering (or braking) keeps it on the asphalt.
+        const curveDisplacement=(bend(nextDistance)-bend(s.distance))/ROAD_HALF;
+        const steeringRate=2.7+.85*s.speed/MAX;
+        s.lateral=clamp(s.lateral+s.steer*dt*steeringRate-curveDisplacement,-1.55,1.55);
+        s.distance=nextDistance;
         s.hit=Math.max(0,s.hit-dt);
         if(s.hit===0)for(const c of cars){
           const d=c.offset+c.speed*s.time-s.distance;
@@ -133,7 +139,7 @@ function ArcadeRace({onExit}){
         }
         if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;stageTo('finished');}
         if(now-lastHud>100 || mode.current==='finished'){
-          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>c.offset+c.speed*s.time>s.distance).length});
+          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>c.offset+c.speed*s.time>s.distance).length,off:Math.abs(s.lateral)>.82});
           lastHud=now;
         }
       }
@@ -152,6 +158,7 @@ function ArcadeRace({onExit}){
       <div className="race-screen">
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
+        {stage==='running'&&hud.off&&<span className="race-offroad">OFF ROAD</span>}
         {stage!=='running'&&<div className="race-overlay"><div className="race-overlay-panel">
           <p>{stage==='finished'?'CHECKERED FLAG':stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
           <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
@@ -162,9 +169,8 @@ function ArcadeRace({onExit}){
       <div className="race-control-bar">
         <div className="race-steering"><button aria-label="Steer left" className={pressed.left?'held':''} {...touch('left')}>◀</button><button aria-label="Steer right" className={pressed.right?'held':''} {...touch('right')}>▶</button></div>
         <div className="race-key-help">← → STEER<br/>↓ BRAKE · AUTO THROTTLE</div>
-        <div className="race-actions"><button aria-label="Brake" className={pressed.brake?'held':''} {...touch('brake')}>BRAKE</button><button onClick={togglePause} disabled={!['running','paused'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{stage==='paused'?'▶':'II'}</button></div>
+        <div className="race-actions"><button aria-label="Brake" className={pressed.brake?'held':''} {...touch('brake')}>BRAKE</button><button onClick={togglePause} disabled={!['running','paused'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
       </div>
-      <div className="race-footer"><span>NO DOWNLOADS. JUST DRIVE.</span><button onClick={onExit}>EXIT RACE ↗</button></div>
     </section>
   </main>;
 }
