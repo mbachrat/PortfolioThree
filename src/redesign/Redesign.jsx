@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import otherSunday from '../assets/images/OS-preview.webp';
 import smsLoops from '../assets/images/sms-preview.webp';
@@ -133,8 +133,43 @@ function Projects() {
     </section>
   </main>;
 }
+// Safari draws the status-bar and toolbar areas from the document background.
+// Keep older browsers' theme-color metadata synchronized as well.
+function usePageChrome(pathname) {
+  const path = pathname.toLowerCase();
+  const paper = path === '/about' || path === '/menu';
+  const archive = path === '/pre-ai' || path === '/webhistory';
+  const color = paper ? '#eae8df' : path === '/projects' ? '#0c1011' : archive ? '#317bba' : '#1d1d1d';
+  const scheme = paper ? 'light' : 'dark';
+
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    const old = {
+      htmlBackground: html.style.backgroundColor,
+      bodyBackground: body.style.backgroundColor,
+      colorScheme: html.style.colorScheme,
+      themeColor: theme?.getAttribute('content'),
+    };
+    html.style.backgroundColor = color;
+    body.style.backgroundColor = color;
+    html.style.colorScheme = scheme;
+    theme?.setAttribute('content', color);
+
+    // Leave the archived, original site untouched when leaving the redesign.
+    return () => {
+      html.style.backgroundColor = old.htmlBackground;
+      body.style.backgroundColor = old.bodyBackground;
+      html.style.colorScheme = old.colorScheme;
+      if (old.themeColor != null) theme?.setAttribute('content', old.themeColor);
+    };
+  }, [color, scheme]);
+}
+
 export default function Redesign() {
   const location = useLocation();
+  usePageChrome(location.pathname);
   useEffect(() => { window.scrollTo(0,0); }, [location.pathname]);
   if (location.pathname === '/about') return <About/>;
   if (location.pathname === '/projects') return <Projects/>;
