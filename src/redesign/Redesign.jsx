@@ -10,6 +10,25 @@ import garage from '../assets/images/GarageBackground.webp';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
+import garageSound from '../assets/sounds/garage.mp3';
+import clickSound from '../assets/sounds/click.mp3';
+
+let garageAudio, clickAudio;
+function playProjectSound(type) {
+  const isGarage = type === 'garage';
+  const audio = isGarage
+    ? (garageAudio ||= new Audio(garageSound))
+    : (clickAudio ||= new Audio(clickSound));
+  audio.volume = isGarage ? 0.25 : 0.22;
+  audio.currentTime = 0;
+  // A blocked browser audio policy should never interrupt navigation.
+  audio.play().catch(() => {});
+}
+function stopProjectSounds() {
+  for (const audio of [garageAudio, clickAudio]) {
+    if (audio) { audio.pause(); audio.currentTime = 0; }
+  }
+}
 
 const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
@@ -44,9 +63,15 @@ function Splash() {
   </main>;
 }
 function Navigation({ dark = false }) {
+  const { pathname } = useLocation();
+  const enterProjects = e => {
+    if (pathname !== '/projects' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
+      playProjectSound('garage');
+    }
+  };
   return <nav className={'portfolio-nav' + (dark ? ' dark' : '')} aria-label="Portfolio navigation">
     <Link className="home-mark" to="/" aria-label="Return to homepage" title="Home">MB</Link>
-    <NavLink to="/about">About</NavLink><NavLink to="/projects">Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
+    <NavLink to="/about">About</NavLink><NavLink to="/projects" onClick={enterProjects}>Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
   </nav>;
 }
 function About() {
@@ -68,7 +93,17 @@ function Archives() {
 }
 function Projects() {
   const [selected, setSelected] = useState(0);
-  const change = useCallback(delta => setSelected(i => (i + delta + projects.length) % projects.length), []);
+  const change = useCallback(delta => {
+    playProjectSound('click');
+    setSelected(i => (i + delta + projects.length) % projects.length);
+  }, []);
+  const selectProject = i => {
+    if (i !== selected) {
+      playProjectSound('click');
+      setSelected(i);
+    }
+  };
+  useEffect(() => () => stopProjectSounds(), []);
   useEffect(() => {
     const handler = e => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); change(e.key === 'ArrowRight' ? 1 : -1); }
@@ -84,7 +119,7 @@ function Projects() {
       {projects.map((p,i) => {
         const delta = (i-selected+projects.length)%projects.length;
         const position = delta === 0 ? 'active' : delta === 1 ? 'next' : 'previous';
-        return <button key={p.name} type="button" aria-label={position==='active' ? 'Selected project: '+p.name : 'Select '+p.name} onClick={() => setSelected(i)} className={'project-card '+position} aria-current={position==='active' ? 'true' : undefined}>
+        return <button key={p.name} type="button" aria-label={position==='active' ? 'Selected project: '+p.name : 'Select '+p.name} onClick={() => selectProject(i)} className={'project-card '+position} aria-current={position==='active' ? 'true' : undefined}>
           <div className="browser-window"><div className="browser-bar"><i/><i/><i/></div><img src={p.image} alt={p.name+' website preview'}/></div>
         </button>;
       })}
