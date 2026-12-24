@@ -5,8 +5,7 @@
 .splash *,.paper *,.garage *{box-sizing:border-box}
 .splash button,.paper button,.garage button{font:inherit}
 .splash{display:grid;place-items:center;overflow:hidden;background:var(--charcoal);height:100vh;height:100svh}
-.ripple-canvas,.silk-fallback{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.silk-fallback{opacity:0;background:radial-gradient(ellipse 45% 36% at var(--silk-x,50%) var(--silk-y,50%),#303030 0%,transparent 85%),linear-gradient(145deg,#171717 0%,#242424 38%,#1a1a1a 56%,#242424 80%,#181818 100%)}
+.silk-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .splash .wordmark{padding:0 1em;background:none;border:0;position:relative;z-index:2;color:var(--paper);cursor:pointer;display:flex;align-items:center;transform-origin:49% 51%;transition:transform 1.08s cubic-bezier(.72,0,.85,.4);outline-offset:12px}
 .wordmark-text{font-family:Pacifico,cursive;font-size:clamp(30px,5.3vw,82px);line-height:1.25;white-space:nowrap;letter-spacing:-.025em}
 .trademark{font-family:Arial,sans-serif;font-size:clamp(7px,.8vw,12px);font-weight:700;border:1px solid currentColor;border-radius:50%;padding:.15em .4em;margin-left:.55em;align-self:flex-start;margin-top:.9em}
