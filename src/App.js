@@ -1,42 +1,20 @@
 import './App.css';
-import {Route, Routes} from "react-router-dom"
-import Nav from './components/nav/Nav';
-import Hero from './components/hero/Hero';
-import Portfolio from './components/portfolio/Portfolio';
-import About from './components/about/About';
-import Footer from './components/footer/Footer';
-import InputWeb from './secondpage/InputWeb';
-import GlobalStyles from './styles/GlobalStyles';
-import { ThemeProvider } from 'styled-components';
-import { darkTheme } from './styles/theme';
-import React from 'react';
+import { Route, Routes } from 'react-router-dom';
+import React, { lazy, Suspense } from 'react';
 import Redesign from './redesign/Redesign';
 
+// The original portfolio includes a 3D scene. Download its code only when
+// someone actually opens that archive, keeping the current site lightweight.
+const LegacyArchive = lazy(() => import('./LegacyArchive'));
+
 function App() {
+  const legacy = <Suspense fallback={<div aria-label="Loading archive" style={{ minHeight: '100vh', background: '#1d1d1d' }} />}><LegacyArchive /></Suspense>;
   return (
     <Routes>
-      <Route path='/archive/history' element = {<ThemeProvider theme={darkTheme}>
-          <GlobalStyles/>
-          <div>
-            <InputWeb />
-          </div>
-          </ThemeProvider>}/>
-      
-      
-      <Route path='/archive/2022' element = { <ThemeProvider theme={darkTheme}>
-          <GlobalStyles/>
-          <div className="App">
-            <Nav/>
-            <Hero />
-            <Portfolio />
-            <About />
-            <Footer />
-          </div>
-          </ThemeProvider>}/>
-       
-         
+      <Route path='/archive/history' element={legacy}/>
+      <Route path='/archive/2022' element={legacy}/>
       <Route path='*' element={<Redesign/>}/>
-      </Routes>
+    </Routes>
   );
 }
 

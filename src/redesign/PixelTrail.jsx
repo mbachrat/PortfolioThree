@@ -298,7 +298,8 @@ export default function PixelTrail({
       alpha: true,
       premultipliedAlpha: true,
       antialias: false,
-      powerPreference: 'high-performance'
+      powerPreference: 'low-power',
+      failIfMajorPerformanceCaveat: true
     }); } catch (_) { onFallback?.(); return undefined; }
     if (!gl) { onFallback?.(); return undefined; }
     const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
@@ -368,6 +369,7 @@ export default function PixelTrail({
       alive: true,
       raf: 0,
       last: 0,
+      slowFrames: 0,
       time: 0,
       visible: true,
       width: 1,
@@ -394,7 +396,7 @@ export default function PixelTrail({
         const force = Math.max(0.3, Math.min(dd * 10000, 1));
         state.force = force;
         if (s.interpolate) {
-          const lines = Math.ceil(dd / Math.pow((s.trailSize * 0.5) / s.interpolate, 2));
+          const lines = Math.min(32, Math.ceil(dd / Math.pow((s.trailSize * 0.5) / s.interpolate, 2)));
           if (lines > 1) {
             for (let i = 1; i < lines; i++) {
               points.push({ x: last.x - (dx / lines) * i, y: last.y - (dy / lines) * i, age: 0, force, vx, vy });
@@ -403,6 +405,7 @@ export default function PixelTrail({
         }
       }
       points.push({ x, y, age: 0, force: state.force || .7, vx, vy });
+      if (points.length > 250) points.splice(0, points.length - 250);
     };
 
     const drawTouch = point => {
@@ -520,9 +523,9 @@ export default function PixelTrail({
 
     const resize = () => {
       const s = settingsRef.current;
-      const ratio = s.dpr ?? Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
+      const ratio = s.dpr ?? Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2500000 / (width * height)));
       state.width = width;
       state.height = height;
       state.ratio = ratio;
@@ -547,6 +550,22 @@ export default function PixelTrail({
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      if (!state.points.length) return;
+      // The surrounding pixels are transparent. Shade only the region touched
+      // by the trail instead of the entire viewport (including room for glow).
+      const side = Math.max(canvas.width, canvas.height);
+      const margin = s.trailSize + 2 / s.gridSize + s.goo * 4 / side;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of state.points) {
+        minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+        maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+      }
+      const ox = (canvas.width - side) / 2, oy = (canvas.height - side) / 2;
+      const x0 = Math.max(0, Math.floor((minX - margin) * side + ox));
+      const y0 = Math.max(0, Math.floor((minY - margin) * side + oy));
+      const x1 = Math.min(canvas.width, Math.ceil((maxX + margin) * side + ox));
+      const y1 = Math.min(canvas.height, Math.ceil((maxY + margin) * side + oy));
+      if (x1 <= x0 || y1 <= y0) return;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, trailTexture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -572,20 +591,30 @@ export default function PixelTrail({
       gl.uniform1f(uniforms.u_time, state.time);
       gl.uniform1f(uniforms.u_hasImage, state.imageReady ? 1 : 0);
       gl.bindVertexArray(vao);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, y0, x1 - x0, y1 - y0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.SCISSOR_TEST);
     };
 
     const frame = now => {
       state.raf = 0;
       if (!state.alive) return;
       const delta = state.last ? (now - state.last) / 1000 : 1 / 60;
+      // Some browsers report software graphics as hardware-capable. If
+      // active animation repeatedly misses frames, hand off to Canvas 2D.
+      state.slowFrames = delta > .05 && delta < .5 ? state.slowFrames + 1 : 0;
+      if (state.slowFrames >= 4 && onFallback) {
+        state.alive = false;
+        onFallback();
+        return;
+      }
       state.last = now;
       state.time += delta;
-      resize();
       updateTrail(delta);
       draw();
       if (state.points.length && state.visible) state.raf = requestAnimationFrame(frame);
-      else state.last = 0;
+      else { state.last = 0; state.slowFrames = 0; }
     };
 
     const wake = () => {

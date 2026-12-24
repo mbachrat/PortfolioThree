@@ -11,11 +11,11 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
   const canvas=ref.current,ctx=canvas.getContext('2d');
   if(!ctx)return;
   const fresh=rgb(color),old=rgb(trailColor),points=[];
-  let width=0,height=0,cell=0,columns=0,rows=0,values,ages,raf=0,last=0,prior=null;
+  let width=0,height=0,cell=0,columns=0,rows=0,values,ages,raf=0,last=0,prior=null,rect;
   const resize=()=>{
-    width=canvas.clientWidth;height=canvas.clientHeight;cell=Math.max(width,height)/gridSize;
+    rect=canvas.getBoundingClientRect();width=rect.width;height=rect.height;cell=Math.max(width,height)/gridSize;
     columns=Math.ceil(width/cell);rows=Math.ceil(height/cell);
-    const ratio=Math.min(window.devicePixelRatio||1,1.5);
+    const ratio=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2500000/Math.max(1,width*height)));
     canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
     values=new Float32Array(columns*rows);ages=new Float32Array(columns*rows);
   };
@@ -23,7 +23,7 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
   const wake=()=>{if(!raf)raf=requestAnimationFrame(render);};
   const move=e=>{
    if(e.pointerType==='touch')return;
-   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,t=performance.now();
+   const x=e.clientX-rect.left,y=e.clientY-rect.top,t=performance.now();
    if(x<0||y<0||x>width||y>height)return;
    if(prior&&Math.hypot(x-prior.x,y-prior.y)<1)return;
    const radius=Math.max(width,height)*trailSize;
@@ -39,7 +39,7 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
   };
   const down=e=>{
    if(!clickBurst)return;
-   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,t=performance.now();
+   const x=e.clientX-rect.left,y=e.clientY-rect.top,t=performance.now();
    if(x<0||y<0||x>width||y>height)return;
    const side=Math.max(width,height);
    for(let i=0;i<14;i++){
@@ -53,25 +53,31 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
    ctx.clearRect(0,0,width,height);
    if(!values)return;
    values.fill(0);ages.fill(0);
+   let left=columns,right=-1,top=rows,bottom=-1;
+   const drag=Math.exp(-3*dt);
    for(let i=points.length-1;i>=0;i--){
     const p=points[i],age=(now-p.time)/maxAge;
     if(age>=1){points.splice(i,1);continue;}
     const life=age<.3?age/.3:1-(age-.3)/.7;
     const radius=Math.max(width,height)*trailSize*life*p.force;
     if(radius<2)continue;
-    const drag=Math.exp(-3*dt);p.vx*=drag;p.vy*=drag;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    p.vx*=drag;p.vy*=drag;p.x+=p.vx*dt;p.y+=p.vy*dt;
     const minX=Math.max(0,Math.floor((p.x-radius)/cell)),maxX=Math.min(columns-1,Math.ceil((p.x+radius)/cell));
     const minY=Math.max(0,Math.floor((p.y-radius)/cell)),maxY=Math.min(rows-1,Math.ceil((p.y+radius)/cell));
+    left=Math.min(left,minX);right=Math.max(right,maxX);top=Math.min(top,minY);bottom=Math.max(bottom,maxY);
+    const invRadius=1/radius,radiusSquared=radius*radius;
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-     const distance=Math.hypot((x+.5)*cell-p.x,(y+.5)*cell-p.y)/radius;
-     if(distance>=1)continue;
+     const dx=(x+.5)*cell-p.x,dy=(y+.5)*cell-p.y,d2=dx*dx+dy*dy;
+     if(d2>=radiusSquared)continue;
+     const distance=Math.sqrt(d2)*invRadius;
      const stamp=.2*(1-smooth(.25,1,distance)),idx=y*columns+x;
      values[idx]=1-(1-values[idx])*(1-stamp);
      ages[idx]=Math.max(ages[idx],1-age);
     }
    }
    const padding=gap*cell*.5,side=cell-2*padding,tick=Math.floor(now/72);
-   for(let y=0;y<rows;y++)for(let x=0;x<columns;x++){
+   ctx.shadowColor='rgba(158,204,255,'+glow*.32+')';
+   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
     const i=y*columns+x;
     let v=values[i];if(v<=.003)continue;
     const hash=((Math.sin(x*127.1+y*311.7+tick*73.53)*43758.5453)%1+1)%1;
@@ -79,9 +85,9 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
     else if(hash>1-sparkle*(1-v)*.5)v=0;
     if(v*2.2<=(bayer[(y&3)*4+(x&3)]+.5)/16)continue;
     const mix=smooth(.05,.95,ages[i]),shade=.55+.45*smooth(.3,.75,v);
-    const c=fresh.map((n,j)=>Math.round((old[j]+(n-old[j])*mix)*shade));
-    ctx.fillStyle='rgb('+c.join(',')+')';
-    if(glow>0&&v>.45){ctx.shadowColor='rgba(158,204,255,'+glow*.32+')';ctx.shadowBlur=cell*.24;}else ctx.shadowBlur=0;
+    const channel=j=>Math.round((old[j]+(fresh[j]-old[j])*mix)*shade);
+    ctx.fillStyle='rgb('+channel(0)+','+channel(1)+','+channel(2)+')';
+    if(glow>0&&v>.45){ctx.shadowBlur=cell*.24;}else ctx.shadowBlur=0;
     ctx.fillRect(x*cell+padding,y*cell+padding,side,side);
     ctx.shadowBlur=0;
     ctx.fillStyle='rgba(255,255,255,'+(v*.15)+')';
@@ -92,6 +98,7 @@ export default function PixelTrail2D({gridSize=120,trailSize=.07,maxAge=700,inte
   resize();
   window.addEventListener('resize',resize);
   window.addEventListener('pointermove',move,{passive:true});
+  // Mouse-only preview bridges can deliver mousemove rather than pointermove.
   window.addEventListener('mousemove',move,{passive:true});
   window.addEventListener('pointerdown',down,{passive:true});
   return ()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);window.removeEventListener('pointermove',move);window.removeEventListener('mousemove',move);window.removeEventListener('pointerdown',down);};
