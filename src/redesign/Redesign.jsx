@@ -7,7 +7,7 @@ import webOne from '../assets/images/webOne-preview.webp';
 import webTwo from '../assets/images/webTwo-preview.webp';
 import webThree from '../assets/images/webThree-preview.webp';
 import garage from '../assets/images/GarageBackground.webp';
-import nameWordmark from '../assets/images/NameWordmark.svg';
+import nameWordmark from '../assets/images/NameWordmark.png';
 import portfolioLogo from '../assets/images/PortfolioLogo.svg';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
@@ -58,7 +58,7 @@ function Splash() {
   return <main className={'splash' + (entering ? ' entering' : '')}>
     <PixelTrailBackdrop paused={entering}/>
     <button className="wordmark" onClick={enter} aria-label="Enter Matthew Bachraty's portfolio">
-      <img className="wordmark-image" src={nameWordmark} alt="" width="387.05" height="78.67" draggable="false" />
+      <img className="wordmark-image" src={nameWordmark} alt="" width="1448" height="295" draggable="false" />
     </button>
     <div className="ivory-reveal" aria-hidden="true"/>
   </main>;
