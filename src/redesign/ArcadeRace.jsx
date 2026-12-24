@@ -68,24 +68,34 @@ function draw(ctx,s){
   const red=s.penalty>0&&(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.floor(s.penalty*4)%2===1);
   drawPlayer(ctx,W/2,244,79,red,s.hit>0&&Math.floor(s.hit*14)%2,s.steer);ctx.restore();
 }
+function MapPreview({track}){
+  const ref=useRef(null);
+  useEffect(()=>{
+    const ctx=ref.current.getContext('2d',{alpha:false});
+    if(!ctx)return;
+    ctx.imageSmoothingEnabled=false;
+    const sample=fresh(track);sample.distance=165;sample.lateral=0;
+    const render=()=>draw(ctx,sample);
+    render();raceSprites.forEach(sprite=>sprite.addEventListener('load',render));
+    return()=>raceSprites.forEach(sprite=>sprite.removeEventListener('load',render));
+  },[track]);
+  return <canvas className="race-map-preview" width={W} height={H} ref={ref} aria-hidden="true"/>;
+}
 function ArcadeRace({onExit}){
-  const shell=useRef(null),canvas=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  const canvas=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
   const [worldRecords,setWorldRecords]=useState({}),[onlineStatus,setOnlineStatus]=useState('loading'),[newWorldRecord,setNewWorldRecord]=useState(false);
   const [stick,setStick]=useState(0),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
+  const resetKeys=useCallback(()=>{input.current.left=false;input.current.right=false;input.current.brake=false;},[]);
   const resetInput=useCallback(()=>{pointer.current=null;input.current={left:false,right:false,brake:false,analog:0};setStick(0);},[]);
-  const stageTo=useCallback(x=>{mode.current=x;setStage(x);resetInput();},[resetInput]);
-  function enterFullscreen(){
-    const el=shell.current;
-    if(el?.requestFullscreen&&!document.fullscreenElement){try{el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}catch{}}
-  }
-  const leaveFullscreen=useCallback(()=>{
-    if(document.fullscreenElement===shell.current){try{document.exitFullscreen().catch(()=>{});}catch{}}
-  },[]);
-  function exitRace(){leaveFullscreen();onExit();}
-  function start(){enterFullscreen();state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
+  const stageTo=useCallback(x=>{
+    // Keep the same captured touch across the starting countdown.
+    if(!(mode.current==='countdown'&&x==='running'))resetInput();
+    mode.current=x;setStage(x);
+  },[resetInput]);
+  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
   function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
   const answer=useCallback((index)=>{
     const s=state.current;
@@ -94,9 +104,9 @@ function ArcadeRace({onExit}){
     s.quiz=null;
     if(correct){s.boost=BOOST_TIME;s.penalty=0;s.speed=Math.max(s.speed,BOOST);}
     else{s.penalty=PENALTY_TIME;s.boost=0;s.speed=Math.min(s.speed,80);}
-    resetInput();setQuestion(null);setQuizTime(0);setQuizReveal(false);
+    resetKeys();setQuestion(null);setQuizTime(0);setQuizReveal(false);
     setHud(h=>({...h,speed:Math.round(s.speed),boost:s.boost,penalty:s.penalty}));
-  },[resetInput]);
+  },[resetKeys]);
   const togglePause=useCallback(()=>{
     if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}
     else if(mode.current==='paused')stageTo(resumeMode.current);
@@ -107,22 +117,22 @@ function ArcadeRace({onExit}){
       const next={...bestRef.current,[s.track]:s.time};bestRef.current=next;
       saveBestTimes(next);setBestTimes(next);setNewRecord(true);
     }else setNewRecord(false);
-    stageTo('finished');leaveFullscreen();
+    stageTo('finished');
     // Submit only actual completed races; local bests remain available offline.
     submitWorldRecord(s.track,s.time).then(({records,newRecord})=>{
       setWorldRecords(records);setOnlineStatus('ready');
       if(mode.current==='finished'&&state.current===s)setNewWorldRecord(newRecord);
     }).catch(()=>setOnlineStatus('offline'));
-  },[stageTo,leaveFullscreen]);
+  },[stageTo]);
   function moveStick(e){
-    if(pointer.current!==e.pointerId||mode.current!=='running'||state.current.quiz)return;
+    if(pointer.current!==e.pointerId||!['running','countdown'].includes(mode.current))return;
     const rect=e.currentTarget.getBoundingClientRect();
     const raw=clamp((e.clientX-rect.left-rect.width/2)/(rect.width*.32),-1,1);
     const steer=Math.abs(raw)<.10?0:Math.sign(raw)*(Math.abs(raw)-.10)/.90;
     input.current.analog=steer;setStick(raw);
   }
   function startStick(e){
-    if(pointer.current!==null||mode.current!=='running'||state.current.quiz)return;
+    if(pointer.current!==null||!['running','countdown'].includes(mode.current))return;
     e.preventDefault();pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);
   }
   function releaseStick(e){
@@ -159,8 +169,6 @@ function ArcadeRace({onExit}){
     }
     const pause=()=>{if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}};
     const visibility=()=>{if(document.hidden)pause();};
-    const fullChanged=()=>{if(!document.fullscreenElement)pause();resize();};
-    document.addEventListener('fullscreenchange',fullChanged);
     window.addEventListener('keydown',key);window.addEventListener('keyup',key);
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
     function loop(now){
@@ -184,7 +192,7 @@ function ArcadeRace({onExit}){
             if(s.quiz.reveal===0){
               // An unanswered timeout never grants an effect or penalty.
               s.quiz=null;setQuestion(null);setQuizReveal(false);
-              resetInput();
+              resetKeys();
             }
           }else{
             s.quiz.remaining=Math.max(0,s.quiz.remaining-elapsed);
@@ -214,7 +222,7 @@ function ArcadeRace({onExit}){
           for(const box of trackPickups[s.track]){
             if(!s.collected.has(box.index)&&oldDistance<=box.z&&s.distance>=box.z-7&&Math.abs(s.lateral-box.lane)<.32){
               s.collected.add(box.index);s.quiz={index:box.index,remaining:QUIZ_TIME};setQuestion(box.index);setQuizTime(QUIZ_TIME);setQuizReveal(false);lastQuizHud=now;
-              resetInput();break;
+              resetKeys();break;
             }
           }
           if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;finish(s);}
@@ -229,8 +237,8 @@ function ArcadeRace({onExit}){
       if(mode.current==='running'||mode.current==='countdown')frame=requestAnimationFrame(loop);
     }
     if(stage==='running'||stage==='countdown')frame=requestAnimationFrame(loop);
-    return()=>{observer.disconnect();document.removeEventListener('fullscreenchange',fullChanged);cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
-  },[stage,trackId,togglePause,finish,stageTo,resetInput,answer]);
+    return()=>{observer.disconnect();cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
+  },[stage,trackId,togglePause,finish,stageTo,resetKeys,answer]);
   useEffect(()=>{
     window.scrollTo(0,0);
     let active=true;
@@ -239,43 +247,46 @@ function ArcadeRace({onExit}){
     return()=>{active=false;window.removeEventListener('online',refresh);};
   },[trackId]);
   const activeQuestion=question==null?null:questions[question];
-  const worldRecord=worldRecords[trackId];
-  const offlineBest=onlineStatus==='offline'&&!worldRecord?bestTimes[trackId]:null;
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
-  const fullscreen=['countdown','running','paused'].includes(stage);
-  return <main ref={shell} className={'arcade-race'+(fullscreen?' race-fullscreen':'')}>
-    <header className="race-header"><button onClick={exitRace} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — BMW M5</span></header>
+  const menu=stage==='ready'||stage==='finished';
+  return <main className="arcade-race race-fullscreen">
     <section className="race-console" aria-label="Retro arcade racing game">
-      <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><div className="race-title-meta"><span>3 LAPS / GT CLASS</span><div className="race-world-record" aria-label="World record"><span>{offlineBest?'LOCAL BEST':'WORLD RECORD'}</span><strong>{worldRecord?(worldRecord.timeMs/1000).toFixed(1)+'s':offlineBest?offlineBest.toFixed(1)+'s':onlineStatus==='loading'?'…':'—'}</strong><small>{worldRecord?recordDate(worldRecord.achievedAt):onlineStatus==='offline'?'OFFLINE':onlineStatus==='loading'?'CONNECTING':'BE THE FIRST'}</small></div></div></div>
-      {(stage==='ready'||stage==='finished')&&<div className="race-track-select" role="group" aria-label="Choose race map">
-        {Object.entries(tracks).map(([id,track])=><button key={id} type="button" aria-pressed={trackId===id} onClick={()=>chooseTrack(id)} className={'race-track-option track-'+id}><span className="track-swatch" aria-hidden="true"/><span>{track.label}<small>{worldRecords[id]?'WORLD '+(worldRecords[id].timeMs/1000).toFixed(1)+'s':track.terrain}</small></span></button>)}
-      </div>}
-      <div className="race-screen">
+      <div className={'race-screen'+(menu?' race-menu-screen':'')}>
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
-        <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
-        {fullscreen&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
-        {stage==='running'&&!activeQuestion&&<div className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(stick*100)} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + '+(stick*68)+'%),-50%)'}} aria-hidden="true"/></div>}
+        {!menu&&<div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>}
+        {!menu&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
+        {(stage==='running'||stage==='countdown')&&<div className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(stick*100)} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + '+(stick*68)+'%),-50%)'}} aria-hidden="true"/></div>}
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
         {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
           <p>QUESTION BOX · SLOW MOTION</p>
           <div className="race-quiz-timer-row"><div className="race-quiz-timer" role="progressbar" aria-label="Time remaining to answer" aria-valuemin={0} aria-valuemax={QUIZ_TIME} aria-valuenow={Math.round(quizTime*10)/10}><span className={quizTime<1?'urgent':''} style={{transform:'scaleX('+clamp(quizTime/QUIZ_TIME,0,1)+')'}}/></div><b>{quizTime.toFixed(1)}s</b></div>
           <h2>{activeQuestion.text}</h2>
-          <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} disabled={quizReveal} className={quizReveal?(i===activeQuestion.correct?'quiz-correct-reveal':'quiz-muted-reveal'):undefined} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
+          <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} disabled={quizReveal} className={quizReveal?(i===activeQuestion.correct?'quiz-correct-reveal':'quiz-muted-reveal'):undefined} onPointerUp={e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){const r=e.currentTarget.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)answer(i);}}} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
           <span role={quizReveal?'status':undefined}>{quizReveal?'TIME UP · CORRECT ANSWER HIGHLIGHTED':'Correct answer = 2s boost'}</span>
         </div></div>}
         {stage==='countdown'&&<div className="race-countdown" role="status" aria-label={'Race starts in '+countdown}>
           <div className="race-lights" aria-hidden="true">{[3,2,1].map(n=><i key={n} className={countdown<=n?'lit':''}/>)}</div><strong>{countdown}</strong><span>GET READY</span>
         </div>}
         {stage==='running'&&hud.go&&<div className="race-countdown race-go" role="status"><strong>GO!</strong></div>}
-        {stage!=='running'&&stage!=='countdown'&&<div className="race-overlay"><div className="race-overlay-panel">
-          <p>{stage==='finished'?(newWorldRecord?'NEW WORLD RECORD':newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'):stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
-          <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
-          <span>{stage==='finished'?'Time: '+time+' seconds'+(worldRecord?' · World: '+(worldRecord.timeMs/1000).toFixed(1)+'s':''):stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and collect ? boxes for boosts.'}</span>
-          <button onClick={stage==='paused'?togglePause:start}>{stage==='finished'?'Race again':stage==='paused'?'Resume':'Start race'}</button>
-          {stage==='paused'&&<button className="race-garage-action" onClick={exitRace}>Back to garage</button>}
+        {stage==='paused'&&<div className="race-overlay"><div className="race-overlay-panel">
+          <p>RACE PAUSED</p><h2>Paused</h2><span>Take a breather.</span>
+          <button onClick={togglePause}>Resume</button><button className="race-garage-action" onClick={onExit}>Back to garage</button>
         </div></div>}
+        {menu&&<div className="race-menu-overlay"><section className="race-menu-panel" aria-label={stage==='finished'?'Race results and map selection':'Map selection'}>
+          <div className="race-menu-heading"><div><p>MB / ARCADE · BMW M5</p><h1>{stage==='finished'?place+' Place':'Select circuit'}</h1></div><button className="race-menu-garage" onClick={onExit}>← Garage</button></div>
+          {stage==='finished'?<div className="race-result-banner"><span>{newWorldRecord?'NEW WORLD RECORD':newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'}</span><strong>{time}s</strong><small>{tracks[trackId].name}</small></div>:<p className="race-menu-intro">CHOOSE YOUR TRACK · 3 LAPS</p>}
+          <div className="race-menu-tracks" role="group" aria-label="Choose race map">
+          {Object.entries(tracks).map(([id,track])=>{
+            const record=worldRecords[id],local=onlineStatus==='offline'&&!record?bestTimes[id]:null;
+            return <button key={id} type="button" aria-pressed={trackId===id} onClick={()=>chooseTrack(id)} className={'race-menu-track track-'+id}>
+              <div className="race-map-media"><MapPreview track={id}/><span className="race-map-label">{track.label}<small>{track.terrain}</small></span></div>
+              <div className="race-map-record"><span>{local?'LOCAL BEST':'WORLD RECORD'}</span><strong>{record?(record.timeMs/1000).toFixed(1)+'s':local?local.toFixed(1)+'s':onlineStatus==='loading'?'…':'—'}</strong><small>{record?recordDate(record.achievedAt):onlineStatus==='offline'?'OFFLINE':onlineStatus==='loading'?'CONNECTING':'BE THE FIRST'}</small></div>
+            </button>;
+          })}
+          </div>
+          <div className="race-menu-footer"><div><strong>{tracks[trackId].name}</strong><span className="race-key-help">← → STEER · ↓ BRAKE · AUTO THROTTLE</span><span className="race-touch-help">DRAG STICK TO STEER · AUTO THROTTLE</span></div><button className="race-menu-start" onClick={start}>{stage==='finished'?'Race again':'Start race'} <span aria-hidden="true">→</span></button></div>
+        </section></div>}
       </div>
-      {!fullscreen&&<div className="race-control-bar"><div className="race-key-help">← → STEER · ↓ BRAKE · AUTO THROTTLE</div><div className="race-touch-help">DRAG TO STEER · AUTO THROTTLE</div></div>}
     </section>
   </main>;
 }
