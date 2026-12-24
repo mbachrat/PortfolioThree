@@ -12,7 +12,7 @@ import portfolioLogo from '../assets/images/PortfolioLogo.svg';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
-import placeholderCar from '../assets/images/PlaceholderCar.svg';
+import showroomBMW from '../assets/images/BMWShowroom.webp';
 import clickSound from '../assets/sounds/click.mp3';
 
 const ArcadeRace = React.lazy(() => import('./ArcadeRace'));
@@ -33,7 +33,7 @@ const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
   { name: 'The Hungry Goat Pizza', type: 'Online store', year: '2023', description: 'An online reservation experience for a local pizza business.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL · Firebase', image: hungryGoat, url: 'https://www.thehungrygoatpizza.com/', overview: 'https://dribbble.com/shots/22361602-THE-GOAT-PIZZA' },
   { name: 'SMS Loops', type: 'Web app', year: '2023', description: 'An application that helps companies create referral campaigns using text messages.', stack: 'React · TypeScript · Tailwind · Node.js · Gatsby · PostgreSQL', image: smsLoops, url: 'https://smsloops.com/', overview: 'https://fern-plough-8c1.notion.site/SMS-LOOPS-OVERVIEW-6cb7f40519e84beaad1165bc7eea1635' },
-  { name: 'Concept GT', car: true, description: 'A little detour from the usual projects. Take the concept racer out for a spin.', image: placeholderCar, stats: [['Top speed', '200 km/h'], ['Drive', 'RWD'], ['Class', 'Arcade GT']] },
+  { name: 'BMW M5', car: true, description: 'A little detour from the usual projects. Take the M5 out for a spin.', image: showroomBMW, stats: [['Race speed', '200 km/h'], ['Drive', 'RWD'], ['Class', 'Arcade GT']] },
 ];
 
 const archives = [
@@ -130,7 +130,7 @@ function Projects() {
         const delta = (i-selected+projects.length)%projects.length;
         const position = delta === 0 ? 'active' : delta === 1 ? 'next' : delta === projects.length - 1 ? 'previous' : 'hidden';
         return <button key={p.name} type="button" aria-label={position==='active' ? 'Selected project: '+p.name : 'Select '+p.name} onClick={() => selectProject(i)} className={'project-card '+position+(p.car?' car-card':'')} tabIndex={position==='hidden'?-1:0} aria-hidden={position==='hidden'?true:undefined} aria-current={position==='active' ? 'true' : undefined}>
-          {p.car ? <img className="showroom-car" src={p.image} alt="Placeholder concept GT car"/> : <div className="browser-window"><div className="browser-bar"><i/><i/><i/></div><img src={p.image} alt={p.name+' website preview'}/></div>}
+          {p.car ? <img className="showroom-car" src={p.image} alt="Midnight navy low-poly BMW M5"/> : <div className="browser-window"><div className="browser-bar"><i/><i/><i/></div><img src={p.image} alt={p.name+' website preview'}/></div>}
         </button>;
       })}
       <button className="carousel-arrow arrow-prev" aria-label="Previous project" onClick={() => change(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>

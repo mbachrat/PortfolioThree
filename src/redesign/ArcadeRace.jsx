@@ -1,6 +1,7 @@
 import React, {useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
 import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
+import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
 
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -21,23 +22,10 @@ const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i==
 const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set()});
 const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0});
 const cars=[
-  {offset:75,speed:148,lane:-.48,color:'#e28c49'},
-  {offset:130,speed:163,lane:.47,color:'#da5557'},
-  {offset:180,speed:177,lane:.03,color:'#d8c96a'},
+  {offset:75,speed:148,lane:-.48,model:'coupe'},
+  {offset:130,speed:163,lane:.47,model:'sports'},
+  {offset:180,speed:177,lane:.03,model:'hatch'},
 ];
-function car(ctx,x,y,size,color,steer=0){
-  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/50,size/50);
-  ctx.fillStyle='#172023';ctx.fillRect(-25,-1,50,4);
-  ctx.fillStyle='#11171a';ctx.fillRect(-25,-15,8,18);ctx.fillRect(17,-15,8,18);
-  ctx.fillStyle=color;ctx.fillRect(-23,-21,46,19);ctx.fillRect(-17,-30,34,11);ctx.fillRect(-20,-25,40,6);
-  ctx.fillStyle='#253c45';ctx.fillRect(-13,-28,26,10);
-  ctx.fillStyle='#a0b7b5';ctx.fillRect(-12+steer*2,-28,24,2);
-  ctx.fillStyle='#dce8d8';ctx.fillRect(-23,-19,46,3);
-  ctx.fillStyle='#932c37';ctx.fillRect(-20,-14,12,6);ctx.fillRect(8,-14,12,6);
-  ctx.fillStyle='#fd7861';ctx.fillRect(-19,-14,10,3);ctx.fillRect(9,-14,10,3);
-  ctx.fillStyle='#233235';ctx.fillRect(-20,-5,40,4);ctx.fillStyle='#eae5c6';ctx.fillRect(-6,-10,12,5);
-  ctx.restore();
-}
 function questionBox(ctx,x,y,size){
   if(size<3)return;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/24,size/24);
@@ -70,7 +58,7 @@ function draw(ctx,s){
   cars.forEach(c=>{
     const absolute=c.offset+c.speed*s.time;
     const d=absolute-s.distance;
-    if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>car(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.color)});}
+    if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>drawRival(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.model)});}
   });
   trackPickups[s.track].forEach(b=>{
     const d=b.z-s.distance;
@@ -79,7 +67,7 @@ function draw(ctx,s){
   objects.sort((a,b)=>b.d-a.d).forEach(o=>o.fn());
   if(s.boost>0){ctx.fillStyle='#e6c361';ctx.fillRect(W/2-25,244,8,7);ctx.fillRect(W/2+17,244,8,7);ctx.fillStyle='#fff1b0';ctx.fillRect(W/2-23,246,4,7);ctx.fillRect(W/2+19,246,4,7);}
   const red=s.penalty>0&&(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.floor(s.penalty*4)%2===1);
-  car(ctx,W/2,244,79,red?'#d84e49':s.hit>0&&Math.floor(s.hit*14)%2?'#d7c1a2':'#85ad9c',s.steer);
+  drawPlayer(ctx,W/2,244,79,red,s.hit>0&&Math.floor(s.hit*14)%2,s.steer);
 }
 function ArcadeRace({onExit}){
   const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready');
@@ -107,7 +95,8 @@ function ArcadeRace({onExit}){
     if(!ctx)return;
     ctx.imageSmoothingEnabled=false;
     let frame=0,last=0,lastHud=0;
-    draw(ctx,state.current);
+    const drawCurrent=()=>draw(ctx,state.current);
+    drawCurrent();raceSprites.forEach(sprite=>sprite.addEventListener('load',drawCurrent));
     const keyMap={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowDown:'brake',s:'brake',S:'brake'};
     function key(e){
       if(mode.current==='running'&&state.current.quiz&&e.type==='keydown'&&!e.repeat&&['1','2'].includes(e.key)){e.preventDefault();answer(Number(e.key)-1);return;}
@@ -166,13 +155,13 @@ function ArcadeRace({onExit}){
       if(mode.current==='running')frame=requestAnimationFrame(loop);
     }
     if(stage==='running')frame=requestAnimationFrame(loop);
-    return()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
+    return()=>{cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
   },[stage,trackId]);
   useEffect(()=>{window.scrollTo(0,0);},[]);
   const activeQuestion=question==null?null:questions[question];
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
   return <main className="arcade-race">
-    <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — CONCEPT GT</span></header>
+    <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — BMW M5</span></header>
     <section className="race-console" aria-label="Retro arcade racing game">
       <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><span>3 LAPS / GT CLASS</span></div>
       {(stage==='ready'||stage==='finished')&&<div className="race-track-select" role="group" aria-label="Choose race map">

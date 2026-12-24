@@ -128,3 +128,5 @@
 .garage .race-launch{font:clamp(13px,1.15vw,17px) 'Courier Prime','Courier New',monospace;background:var(--paper);color:#131817;border:0;border-radius:0;padding:10px 20px;text-transform:uppercase;cursor:pointer;min-height:44px}
 .garage .race-launch:hover,.garage .race-launch:focus-visible{background:#fff}
 .race-loading{height:100svh;background:#0c1011;color:#eae8df;display:grid;place-items:center;font:18px 'Courier Prime',monospace}
+
+.garage .car-card .showroom-car{width:100%;max-width:100%;max-height:100%;}
