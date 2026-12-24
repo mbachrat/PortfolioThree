@@ -27,7 +27,7 @@ export default function ArchiveFolder({archives}) {
     else window.open(archive.url,'_blank','noopener,noreferrer');
   };
   return <section className="archive-folder-area" aria-label="Previous website designs">
-    <Folder items={items} label="PRE-AI" mode="flap" variant="solid" color="#B9AA89" paperColor="#F6F4EB"
+    <Folder items={items} label="PRE-AI" mode="flap" variant="solid" color="#F3CE63" paperColor="#F6F4EB"
       tabPosition="left" layout="spread" size={size} openOn="click" open={open} onOpenChange={setOpen} onItemClick={select}
       draggable={false} zoomOnClick={false} peek={true} intro={false} tilt={.4} bounce={.28}
       speed={.85} closeOnOutsideClick theme="light" className="portfolio-archive-folder"/>
