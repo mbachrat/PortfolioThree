@@ -7,7 +7,19 @@ const wrap=(x,n)=>((x%n)+n)%n;
 // Alternating sweeps and tighter S-bends; shared path for steering and projection.
 const ROAD_HALF=145;
 const bend=z=>165*Math.sin(z*Math.PI*4/LAP)+72*Math.sin(z*Math.PI*8/LAP+.7)+55*Math.sin(z*Math.PI*2/LAP);
-const fresh=()=>({distance:0,speed:0,lateral:0,time:0,steer:0,hit:0});
+const BOOST=265, BOOST_TIME=2, PENALTY_TIME=1;
+const questions=[
+  {text:'What kind of engineering did Matthew study?',choices:['Mechanical engineering','Civil engineering'],correct:0},
+  {text:'What is Matthew currently building?',choices:['Morning Club','Other Sunday'],correct:1},
+  {text:'Where is Matthew employed?',choices:['EllisDon','WSP'],correct:0},
+  {text:'Which sport is listed as an interest?',choices:['Sailing','Skiing'],correct:1},
+  {text:'What does Matthew have an interest in?',choices:['Design','Archaeology'],correct:0},
+  {text:'Which technology is listed on his About page?',choices:['Virtual reality','AI'],correct:1},
+];
+// Two pickups per lap, alternating sides. The first sits on a gentler bend.
+const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.45,.42,.42,-.42,-.42,.42][i],index:i}));
+const fresh=()=>({distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set()});
+const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0});
 const cars=[
   {offset:75,speed:148,lane:-.48,color:'#e28c49'},
   {offset:130,speed:163,lane:.47,color:'#da5557'},
@@ -34,6 +46,17 @@ function tree(ctx,x,y,size){
   ctx.fillRect(x-size*.22,y-size,size*.44,size*.4);
   ctx.fillStyle='#437a50';ctx.fillRect(x-size*.25,y-size*.8,size*.33,size*.35);
   ctx.fillRect(x-size*.14,y-size*.97,size*.21,size*.28);
+}
+function questionBox(ctx,x,y,size){
+  if(size<3)return;
+  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/24,size/24);
+  ctx.fillStyle='#302a23';ctx.fillRect(-14,-26,28,28);
+  ctx.fillStyle='#a86a2f';ctx.fillRect(-12,-24,24,24);
+  ctx.fillStyle='#e3bb56';ctx.fillRect(-10,-22,20,20);
+  ctx.fillStyle='#f7e7a2';ctx.fillRect(-8,-20,16,2);ctx.fillRect(-8,-20,2,16);
+  // Pixel question mark, not a font glyph.
+  ctx.fillStyle='#523e26';ctx.fillRect(-4,-19,8,3);ctx.fillRect(3,-16,3,5);ctx.fillRect(-2,-12,6,3);ctx.fillRect(-2,-9,3,2);ctx.fillRect(-2,-5,3,3);
+  ctx.restore();
 }
 function draw(ctx,s){
   ctx.clearRect(0,0,W,H);
@@ -87,15 +110,31 @@ function draw(ctx,s){
     const d=absolute-s.distance;
     if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>car(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.color)});}
   });
+  pickups.forEach(b=>{
+    const d=b.z-s.distance;
+    if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionBox(ctx,p.center+b.lane*p.half,p.y,30*p.k)});}
+  });
   objects.sort((a,b)=>b.d-a.d).forEach(o=>o.fn());
-  car(ctx,W/2,244,79,s.hit>0&&Math.floor(s.hit*14)%2?'#d7c1a2':'#85ad9c',s.steer);
+  if(s.boost>0){ctx.fillStyle='#e6c361';ctx.fillRect(W/2-25,244,8,7);ctx.fillRect(W/2+17,244,8,7);ctx.fillStyle='#fff1b0';ctx.fillRect(W/2-23,246,4,7);ctx.fillRect(W/2+19,246,4,7);}
+  const red=s.penalty>0&&(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.floor(s.penalty*4)%2===1);
+  car(ctx,W/2,244,79,red?'#d84e49':s.hit>0&&Math.floor(s.hit*14)%2?'#d7c1a2':'#85ad9c',s.steer);
 }
 function ArcadeRace({onExit}){
   const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready');
-  const [stage,setStage]=useState('ready'),[hud,setHud]=useState({speed:0,lap:1,time:0,place:4,off:false});
+  const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null);
   const [pressed,setPressed]=useState({});
   const stageTo=x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});};
-  function start(){state.current=fresh();setHud({speed:0,lap:1,time:0,place:4,off:false});stageTo('running');}
+  function start(){state.current=fresh();setHud(initialHud());setQuestion(null);stageTo('running');}
+  function answer(index){
+    const s=state.current;
+    if(mode.current!=='running'||!s.quiz)return;
+    const correct=questions[s.quiz.index].correct===index;
+    s.quiz=null;
+    if(correct){s.boost=BOOST_TIME;s.penalty=0;s.speed=Math.max(s.speed,BOOST);}
+    else{s.penalty=PENALTY_TIME;s.boost=0;s.speed=Math.min(s.speed,80);}
+    input.current={left:false,right:false,brake:false};setPressed({});setQuestion(null);
+    setHud(h=>({...h,speed:Math.round(s.speed),boost:s.boost,penalty:s.penalty}));
+  }
   function togglePause(){if(mode.current==='running')stageTo('paused');else if(mode.current==='paused')stageTo('running');}
   const hold=(key,val)=>{input.current[key]=val;setPressed(p=>({...p,[key]:val}));};
   const touch=key=>({onPointerDown:e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);hold(key,true);},onPointerUp:()=>hold(key,false),onPointerCancel:()=>hold(key,false),onLostPointerCapture:()=>hold(key,false)});
@@ -107,8 +146,9 @@ function ArcadeRace({onExit}){
     draw(ctx,state.current);
     const keyMap={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowDown:'brake',s:'brake',S:'brake'};
     function key(e){
+      if(mode.current==='running'&&state.current.quiz&&e.type==='keydown'&&!e.repeat&&['1','2'].includes(e.key)){e.preventDefault();answer(Number(e.key)-1);return;}
       const k=keyMap[e.key];
-      if(k && mode.current==='running'){e.preventDefault();input.current[k]=e.type==='keydown';return;}
+      if(k && mode.current==='running'){e.preventDefault();if(!state.current.quiz)input.current[k]=e.type==='keydown';return;}
       if(e.type==='keydown'&&!e.repeat&&e.key==='Escape'){
         if(mode.current==='running')stageTo('paused');else if(mode.current==='paused')stageTo('running');
       }
@@ -118,28 +158,42 @@ function ArcadeRace({onExit}){
     window.addEventListener('keydown',key);window.addEventListener('keyup',key);
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
     function loop(now){
-      const s=state.current,dt=Math.min(.05,Math.max(0,(now-(last||now))/1000));last=now;
+      const s=state.current,realDt=Math.min(.05,Math.max(0,(now-(last||now))/1000));last=now;
+      const dt=s.quiz?realDt*.12:realDt;
       if(mode.current==='running'){
-        const i=input.current;
-        s.time+=dt; s.steer=Number(i.right)-Number(i.left);
-        const off=Math.abs(s.lateral)>.82;
-        const desired=i.brake?55:off?58:MAX;
-        s.speed=clamp(s.speed+clamp(desired-s.speed,-150*dt,75*dt),0,MAX);
-        const nextDistance=s.distance+s.speed*dt;
-        // A straight steering input preserves the car's world heading. As the
-        // track bends away, only steering (or braking) keeps it on the asphalt.
-        const curveDisplacement=(bend(nextDistance)-bend(s.distance))/ROAD_HALF;
-        const steeringRate=2.7+.85*s.speed/MAX;
-        s.lateral=clamp(s.lateral+s.steer*dt*steeringRate-curveDisplacement,-1.55,1.55);
-        s.distance=nextDistance;
-        s.hit=Math.max(0,s.hit-dt);
-        if(s.hit===0)for(const c of cars){
-          const d=c.offset+c.speed*s.time-s.distance;
-          if(d>0&&d<13&&Math.abs(c.lane-s.lateral)<.26){s.speed*=.58;s.hit=.7;break;}
+        const i=input.current,oldDistance=s.distance;
+        s.time+=dt;
+        if(s.quiz){
+          // All racers use the same slowed simulation clock. Hold the
+          // player's lane while reading so the question does not punish them.
+          s.steer=0;
+          s.distance=Math.min(LAP*LAPS-1,s.distance+s.speed*dt);
+        }else{
+          s.steer=Number(i.right)-Number(i.left);
+          const off=Math.abs(s.lateral)>.82;
+          const desired=i.brake?55:off?58:s.penalty>0?80:s.boost>0?BOOST:MAX;
+          const boosted=s.boost>0;
+          s.speed=clamp(s.speed+clamp(desired-s.speed,-150*dt,boosted?180*dt:75*dt),0,BOOST);
+          const nextDistance=s.distance+s.speed*dt;
+          const curveDisplacement=(bend(nextDistance)-bend(s.distance))/ROAD_HALF;
+          const steeringRate=2.7+.85*s.speed/MAX;
+          s.lateral=clamp(s.lateral+s.steer*dt*steeringRate-curveDisplacement,-1.55,1.55);
+          s.distance=nextDistance;
+          s.hit=Math.max(0,s.hit-dt);s.boost=Math.max(0,s.boost-dt);s.penalty=Math.max(0,s.penalty-dt);
+          if(s.hit===0)for(const c of cars){
+            const d=c.offset+c.speed*s.time-s.distance;
+            if(d>0&&d<13&&Math.abs(c.lane-s.lateral)<.26){s.speed*=.58;s.hit=.7;break;}
+          }
+          for(const box of pickups){
+            if(!s.collected.has(box.index)&&oldDistance<=box.z&&s.distance>=box.z-7&&Math.abs(s.lateral-box.lane)<.32){
+              s.collected.add(box.index);s.quiz={index:box.index};setQuestion(box.index);
+              input.current={left:false,right:false,brake:false};setPressed({});break;
+            }
+          }
+          if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;stageTo('finished');}
         }
-        if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;stageTo('finished');}
         if(now-lastHud>100 || mode.current==='finished'){
-          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>c.offset+c.speed*s.time>s.distance).length,off:Math.abs(s.lateral)>.82});
+          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>c.offset+c.speed*s.time>s.distance).length,off:Math.abs(s.lateral)>.82,boost:s.boost,penalty:s.penalty});
           lastHud=now;
         }
       }
@@ -150,6 +204,7 @@ function ArcadeRace({onExit}){
     return()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
   },[stage]);
   useEffect(()=>{window.scrollTo(0,0);},[]);
+  const activeQuestion=question==null?null:questions[question];
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
   return <main className="arcade-race">
     <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — CONCEPT GT</span></header>
@@ -158,11 +213,17 @@ function ArcadeRace({onExit}){
       <div className="race-screen">
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
-        {stage==='running'&&hud.off&&<span className="race-offroad">OFF ROAD</span>}
+        {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
+        {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
+          <p>QUESTION BOX · SLOW MOTION</p>
+          <h2>{activeQuestion.text}</h2>
+          <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
+          <span>Correct answer = 2s boost</span>
+        </div></div>}
         {stage!=='running'&&<div className="race-overlay"><div className="race-overlay-panel">
           <p>{stage==='finished'?'CHECKERED FLAG':stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
           <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
-          <span>{stage==='finished'?'Time: '+time+' seconds':stage==='paused'?'Take a breather.':'Auto-accelerate. Steer around the bends and pass your rivals.'}</span>
+          <span>{stage==='finished'?'Time: '+time+' seconds':stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and collect ? boxes for boosts.'}</span>
           <button onClick={stage==='paused'?togglePause:start}>{stage==='finished'?'Race again':stage==='paused'?'Resume':'Start race'}</button>
         </div></div>}
       </div>

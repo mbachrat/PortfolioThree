@@ -31,3 +31,13 @@
 @media(max-width:600px) and (orientation:portrait){.arcade-race{justify-content:center}.race-header{position:relative}.race-screen{width:100%}}
 
 .race-actions button:last-child{display:grid;place-items:center}.race-actions button:last-child svg{display:block;flex:none}.race-offroad{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-size:clamp(10px,1.6vw,15px);letter-spacing:.1em;color:#f8e1a1;background:#20211dcc;padding:4px 8px;pointer-events:none}
+
+.race-quiz-panel{max-width:96%;width:min(91%,470px);padding:clamp(8px,2vw,20px);gap:clamp(5px,1vw,10px)}
+.race-quiz-panel h2{font-family:inherit;font-size:clamp(14px,2.6vw,23px);line-height:1.15;text-transform:none}
+.race-quiz-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.race-quiz-options button{white-space:normal;font-size:clamp(11px,1.5vw,15px);text-transform:none;min-height:44px;padding:8px;line-height:1.1}
+.race-quiz-options button:hover,.race-quiz-options button:focus-visible{background:#f5d682;color:#252519;outline:2px solid #f5d682;outline-offset:2px}
+.race-quiz-options small{color:#53635b}
+.race-offroad.race-boost{background:#2a392be8;color:#f7dc7b}
+.race-offroad.race-penalty{background:#482724e8;color:#f2b5aa;white-space:nowrap}
+@media(max-width:600px){.race-quiz-panel{padding:8px;gap:5px}.race-quiz-options{gap:6px}.race-quiz-options button{min-height:44px;padding:6px 4px;font-size:11px}.race-quiz-panel h2{font-size:14px}.race-quiz-panel span{font-size:10px}}
