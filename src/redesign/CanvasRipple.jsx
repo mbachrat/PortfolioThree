@@ -82,13 +82,13 @@ export default function CanvasRipple({src,paused}) {
           if(am<.0007)continue;
           const angle=am*TAU;
           // Same swirl-oriented sampling as the shader, with a soft edge highlight.
-          const u=clamp(x+Math.sin(angle)*am*.27*w,w-1.001);
-          const v=clamp(y-Math.cos(angle)*am*.27*h,h-1.001);
+          const u=clamp(x+Math.sin(angle)*am*.20*w,w-1.001);
+          const v=clamp(y-Math.cos(angle)*am*.20*h,h-1.001);
           const x0=Math.floor(u),y0=Math.floor(v),fx=u-x0,fy=v-y0;
           const ix=(y0*w+x0)*4,ix2=ix+w*4;
           const val=(original[ix]*(1-fx)+original[ix+4]*fx)*(1-fy)+(original[ix2]*(1-fx)+original[ix2+4]*fx)*fy;
           const ex=field[i+1]-field[i-1],ey=field[i+w]-field[i-w];
-          const glint=Math.min(15,Math.max(0,(-ex*.35-ey*.55)*420));
+          const glint=Math.min(11,Math.max(0,(-ex*.35-ey*.55)*320));
           const target=i*4,shade=Math.min(255,val+glint);
           pixels[target]=shade;pixels[target+1]=shade;pixels[target+2]=shade;
         }

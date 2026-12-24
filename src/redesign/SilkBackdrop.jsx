@@ -10,8 +10,8 @@ export default function SilkBackdrop({ paused }) {
   const useFallback=useCallback(()=>setFallback(true),[]);
   return <div className="silk-layer" aria-hidden="true" style={{backgroundImage:'url('+silk+')',backgroundSize:'cover',backgroundPosition:'center'}}>
     {fallback ? <CanvasRipple src={silk} paused={paused}/> : <RippleDistortion onFallback={useFallback} src={silk} style={{backgroundImage:'url('+silk+')',backgroundSize:'cover',backgroundPosition:'center'}}
-      enabled={!paused} brushSize={175} strength={0.27} swirl={1} rings={4}
-      spread={5} fade={3.8} spacing={10} glint={0.11} highlightColor="#a8a8a8"
+      enabled={!paused} brushSize={175} strength={0.20} swirl={1} rings={4}
+      spread={5} fade={3.8} spacing={10} glint={0.085} highlightColor="#a8a8a8"
       grayscale tintAmount={0} dispersion={0} quality="medium"/>}
   </div>;
 }
