@@ -1,7 +1,8 @@
-import React, {useEffect,useRef,useState} from 'react';
+import React, {useCallback,useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
 import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
 import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
+import {readBestTimes,saveBestTimes,rivalsDistance,questionSign,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
 
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -19,26 +20,17 @@ const questions=[
 // Two pickups per lap, alternating sides. The first sits on a gentler bend.
 const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.45,.42,.42,-.42,-.42,.42][i],index:i}));
 const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i===0?{...b,lane:.15}:b)};
-const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set()});
-const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0});
+const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set(),countdown:3,go:0,bank:0,smoke:[],smokeCarry:0,smokeSerial:0});
+const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0,go:false});
 const cars=[
-  {offset:75,speed:148,lane:-.48,model:'coupe'},
-  {offset:130,speed:163,lane:.47,model:'sports'},
-  {offset:180,speed:177,lane:.03,model:'hatch'},
+  {offset:15,speed:148,lane:-.53,model:'coupe'},
+  {offset:25,speed:163,lane:.53,model:'sports'},
+  {offset:37,speed:177,lane:.03,model:'hatch'},
 ];
-function questionBox(ctx,x,y,size){
-  if(size<3)return;
-  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/24,size/24);
-  ctx.fillStyle='#302a23';ctx.fillRect(-14,-26,28,28);
-  ctx.fillStyle='#a86a2f';ctx.fillRect(-12,-24,24,24);
-  ctx.fillStyle='#e3bb56';ctx.fillRect(-10,-22,20,20);
-  ctx.fillStyle='#f7e7a2';ctx.fillRect(-8,-20,16,2);ctx.fillRect(-8,-20,2,16);
-  // Pixel question mark, not a font glyph.
-  ctx.fillStyle='#523e26';ctx.fillRect(-4,-19,8,3);ctx.fillRect(3,-16,3,5);ctx.fillRect(-2,-12,6,3);ctx.fillRect(-2,-9,3,2);ctx.fillRect(-2,-5,3,3);
-  ctx.restore();
-}
 function draw(ctx,s){
   ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(Math.abs(s.bank)>.001){ctx.translate(W/2,H/2);ctx.rotate(s.bank);ctx.scale(1.05,1.05);ctx.translate(-W/2,-H/2);}
   const palette=tracks[s.track],bend=palette.bend;
   drawSky(ctx,s.track,s,W,HORIZON);
   const project=(d)=>{
@@ -56,27 +48,30 @@ function draw(ctx,s){
     objects.push({d:z-s.distance,fn:()=>roadside(ctx,s.track,p.center+side*p.half*1.48,p.y,p.k*67,z-s.distance,Math.floor(z/39))});
   }
   cars.forEach(c=>{
-    const absolute=c.offset+c.speed*s.time;
+    const absolute=rivalsDistance(c,s.time);
     const d=absolute-s.distance;
     if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>drawRival(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.model)});}
   });
   trackPickups[s.track].forEach(b=>{
     const d=b.z-s.distance;
-    if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionBox(ctx,p.center+b.lane*p.half,p.y,30*p.k)});}
+    if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionSign(ctx,s.track,p.center+b.lane*p.half,p.y,38*p.k)});}
   });
   objects.sort((a,b)=>b.d-a.d).forEach(o=>o.fn());
+  ctx.restore();
+  drawSpeedLines(ctx,s,W,H);drawSmoke(ctx,s);
   if(s.boost>0){ctx.fillStyle='#e6c361';ctx.fillRect(W/2-25,244,8,7);ctx.fillRect(W/2+17,244,8,7);ctx.fillStyle='#fff1b0';ctx.fillRect(W/2-23,246,4,7);ctx.fillRect(W/2+19,246,4,7);}
   const red=s.penalty>0&&(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.floor(s.penalty*4)%2===1);
   drawPlayer(ctx,W/2,244,79,red,s.hit>0&&Math.floor(s.hit*14)%2,s.steer);
 }
 function ArcadeRace({onExit}){
-  const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready');
+  const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null);
-  const [pressed,setPressed]=useState({});
-  const stageTo=x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});};
-  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);stageTo('running');}
-  function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);stageTo('ready');}
+  const [pressed,setPressed]=useState({}),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
+  const stageTo=useCallback(x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});},[]);
+  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setCountdown(3);setNewRecord(false);stageTo('countdown');}
+  function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setNewRecord(false);stageTo('ready');}
   function answer(index){
     const s=state.current;
     if(mode.current!=='running'||!s.quiz)return;
@@ -87,7 +82,18 @@ function ArcadeRace({onExit}){
     input.current={left:false,right:false,brake:false};setPressed({});setQuestion(null);
     setHud(h=>({...h,speed:Math.round(s.speed),boost:s.boost,penalty:s.penalty}));
   }
-  function togglePause(){if(mode.current==='running')stageTo('paused');else if(mode.current==='paused')stageTo('running');}
+  const togglePause=useCallback(()=>{
+    if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}
+    else if(mode.current==='paused')stageTo(resumeMode.current);
+  },[stageTo]);
+  const finish=useCallback(s=>{
+    const previous=bestRef.current[s.track];
+    if(!previous||s.time<previous){
+      const next={...bestRef.current,[s.track]:s.time};bestRef.current=next;
+      saveBestTimes(next);setBestTimes(next);setNewRecord(true);
+    }else setNewRecord(false);
+    stageTo('finished');
+  },[stageTo]);
   const hold=(key,val)=>{input.current[key]=val;setPressed(p=>({...p,[key]:val}));};
   const touch=key=>({onPointerDown:e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);hold(key,true);},onPointerUp:()=>hold(key,false),onPointerCancel:()=>hold(key,false),onLostPointerCapture:()=>hold(key,false)});
   useEffect(()=>{
@@ -95,6 +101,7 @@ function ArcadeRace({onExit}){
     if(!ctx)return;
     ctx.imageSmoothingEnabled=false;
     let frame=0,last=0,lastHud=0;
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const drawCurrent=()=>draw(ctx,state.current);
     drawCurrent();raceSprites.forEach(sprite=>sprite.addEventListener('load',drawCurrent));
     const keyMap={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowDown:'brake',s:'brake',S:'brake'};
@@ -103,19 +110,24 @@ function ArcadeRace({onExit}){
       const k=keyMap[e.key];
       if(k && mode.current==='running'){e.preventDefault();if(!state.current.quiz)input.current[k]=e.type==='keydown';return;}
       if(e.type==='keydown'&&!e.repeat&&e.key==='Escape'){
-        if(mode.current==='running')stageTo('paused');else if(mode.current==='paused')stageTo('running');
+        togglePause();
       }
     }
-    const pause=()=>{if(mode.current==='running')stageTo('paused');};
+    const pause=()=>{if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}};
     const visibility=()=>{if(document.hidden)pause();};
     window.addEventListener('keydown',key);window.addEventListener('keyup',key);
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
     function loop(now){
       const s=state.current,realDt=Math.min(.05,Math.max(0,(now-(last||now))/1000));last=now;
       const dt=s.quiz?realDt*.12:realDt;
+      if(mode.current==='countdown'){
+        s.countdown=Math.max(0,s.countdown-realDt);
+        setCountdown(Math.max(1,Math.ceil(s.countdown)));
+        if(s.countdown===0){s.go=.8;setHud(h=>({...h,go:true}));stageTo('running');}
+      }
       if(mode.current==='running'){
         const i=input.current,oldDistance=s.distance;
-        s.time+=dt;
+        s.time+=dt;s.go=Math.max(0,s.go-dt);
         if(s.quiz){
           // All racers use the same slowed simulation clock. Hold the
           // player's lane while reading so the question does not punish them.
@@ -135,7 +147,7 @@ function ArcadeRace({onExit}){
           s.distance=nextDistance;
           s.hit=Math.max(0,s.hit-dt);s.boost=Math.max(0,s.boost-dt);s.penalty=Math.max(0,s.penalty-dt);
           if(s.hit===0)for(const c of cars){
-            const d=c.offset+c.speed*s.time-s.distance;
+            const d=rivalsDistance(c,s.time)-s.distance;
             if(d>0&&d<13&&Math.abs(c.lane-s.lateral)<.26){s.speed*=.58;s.hit=.7;break;}
           }
           for(const box of trackPickups[s.track]){
@@ -144,50 +156,55 @@ function ArcadeRace({onExit}){
               input.current={left:false,right:false,brake:false};setPressed({});break;
             }
           }
-          if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;stageTo('finished');}
+          if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;finish(s);}
         }
+        updateDrivingEffects(s,dt,!s.quiz&&i.brake,reduced);
         if(now-lastHud>100 || mode.current==='finished'){
-          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>c.offset+c.speed*s.time>s.distance).length,off:Math.abs(s.lateral)>.82,boost:s.boost,penalty:s.penalty});
+          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>rivalsDistance(c,s.time)>s.distance).length,off:Math.abs(s.lateral)>.82,boost:s.boost,penalty:s.penalty,go:s.go>0});
           lastHud=now;
         }
       }
       draw(ctx,s);
-      if(mode.current==='running')frame=requestAnimationFrame(loop);
+      if(mode.current==='running'||mode.current==='countdown')frame=requestAnimationFrame(loop);
     }
-    if(stage==='running')frame=requestAnimationFrame(loop);
+    if(stage==='running'||stage==='countdown')frame=requestAnimationFrame(loop);
     return()=>{cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
-  },[stage,trackId]);
+  },[stage,trackId,togglePause,finish,stageTo]);
   useEffect(()=>{window.scrollTo(0,0);},[]);
   const activeQuestion=question==null?null:questions[question];
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
   return <main className="arcade-race">
     <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — BMW M5</span></header>
     <section className="race-console" aria-label="Retro arcade racing game">
-      <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><span>3 LAPS / GT CLASS</span></div>
+      <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><div className="race-title-meta"><span>3 LAPS / GT CLASS</span><span className="race-personal-best">BEST {bestTimes[trackId]?bestTimes[trackId].toFixed(1)+'s':'—'}</span></div></div>
       {(stage==='ready'||stage==='finished')&&<div className="race-track-select" role="group" aria-label="Choose race map">
-        {Object.entries(tracks).map(([id,track])=><button key={id} type="button" aria-pressed={trackId===id} onClick={()=>chooseTrack(id)} className={'race-track-option track-'+id}><span className="track-swatch" aria-hidden="true"/><span>{track.label}<small>{track.terrain}</small></span></button>)}
+        {Object.entries(tracks).map(([id,track])=><button key={id} type="button" aria-pressed={trackId===id} onClick={()=>chooseTrack(id)} className={'race-track-option track-'+id}><span className="track-swatch" aria-hidden="true"/><span>{track.label}<small>{bestTimes[id]?'BEST '+bestTimes[id].toFixed(1)+'s':track.terrain}</small></span></button>)}
       </div>}
       <div className="race-screen">
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
-        {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
-          <p>QUESTION BOX · SLOW MOTION</p>
+        {stage==='running'&&activeQuestion&&<div className={'race-overlay race-quiz-overlay quiz-'+trackId}><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
+          <p>QUESTION SIGN · SLOW MOTION</p>
           <h2>{activeQuestion.text}</h2>
           <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
           <span>Correct answer = 2s boost</span>
         </div></div>}
-        {stage!=='running'&&<div className="race-overlay"><div className="race-overlay-panel">
-          <p>{stage==='finished'?'CHECKERED FLAG':stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
+        {stage==='countdown'&&<div className="race-countdown" role="status" aria-label={'Race starts in '+countdown}>
+          <div className="race-lights" aria-hidden="true">{[3,2,1].map(n=><i key={n} className={countdown<=n?'lit':''}/>)}</div><strong>{countdown}</strong><span>GET READY</span>
+        </div>}
+        {stage==='running'&&hud.go&&<div className="race-countdown race-go" role="status"><strong>GO!</strong></div>}
+        {stage!=='running'&&stage!=='countdown'&&<div className="race-overlay"><div className="race-overlay-panel">
+          <p>{stage==='finished'?(newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'):stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
           <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
-          <span>{stage==='finished'?'Time: '+time+' seconds':stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and collect ? boxes for boosts.'}</span>
+          <span>{stage==='finished'?'Time: '+time+' seconds · Best: '+(bestTimes[trackId]?.toFixed(1)||time)+'s':stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and drive through ? signs for boosts.'}</span>
           <button onClick={stage==='paused'?togglePause:start}>{stage==='finished'?'Race again':stage==='paused'?'Resume':'Start race'}</button>
         </div></div>}
       </div>
       <div className="race-control-bar">
         <div className="race-steering"><button aria-label="Steer left" className={pressed.left?'held':''} {...touch('left')}>◀</button><button aria-label="Steer right" className={pressed.right?'held':''} {...touch('right')}>▶</button></div>
         <div className="race-key-help">← → STEER<br/>↓ BRAKE · AUTO THROTTLE</div>
-        <div className="race-actions"><button aria-label="Brake" className={pressed.brake?'held':''} {...touch('brake')}>BRAKE</button><button onClick={togglePause} disabled={!['running','paused'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
+        <div className="race-actions"><button aria-label="Brake" className={pressed.brake?'held':''} {...touch('brake')}>BRAKE</button><button onClick={togglePause} disabled={!['running','paused','countdown'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
       </div>
     </section>
   </main>;
