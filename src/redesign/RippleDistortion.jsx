@@ -166,6 +166,7 @@ const RippleDistortion = ({
   trigger = 'hover',
   clickStrength = 2,
   quality = 'low',
+  onFallback,
   enabled = true,
   className = '',
   style
@@ -193,9 +194,9 @@ const RippleDistortion = ({
         antialias: false,
         dpr: Math.min(window.devicePixelRatio || 1, 1.5)
       });
-    } catch (_) { return; }
+    } catch (_) { onFallback?.(); return; }
     const gl = renderer.gl;
-    if (!gl) return;
+    if (!gl) { onFallback?.(); return; }
     gl.clearColor(0, 0, 0, 1);
     const canvas = gl.canvas;
     canvas.style.width = '100%';
@@ -421,6 +422,7 @@ const RippleDistortion = ({
       event.preventDefault();
       cancelAnimationFrame(raf);
       canvas.style.opacity = '0';
+      onFallback?.();
     };
     canvas.addEventListener('webglcontextlost', onContextLost);
 
