@@ -41,3 +41,16 @@
 .race-offroad.race-boost{background:#2a392be8;color:#f7dc7b}
 .race-offroad.race-penalty{background:#482724e8;color:#f2b5aa;white-space:nowrap}
 @media(max-width:600px){.race-quiz-panel{padding:8px;gap:5px}.race-quiz-options{gap:6px}.race-quiz-options button{min-height:44px;padding:6px 4px;font-size:11px}.race-quiz-panel h2{font-size:14px}.race-quiz-panel span{font-size:10px}}
+
+.race-track-select{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.race-track-option{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;min-height:52px;border:1px solid #59645e;background:#222927;color:#d0d5c9;padding:7px 10px;line-height:1.05}
+.race-track-option[aria-pressed=true]{border-color:#eae8df;background:#eae8df;color:#17201e}
+.race-track-option:focus-visible{outline:2px solid #f1d78d;outline-offset:2px}
+.race-track-option small{display:block;margin-top:4px;font-size:9px;letter-spacing:.08em;opacity:.7}
+.track-swatch{display:block;width:40px;height:29px;flex:none;border:1px solid #18201e;background:linear-gradient(155deg,transparent 52%,#40494a 52% 64%,transparent 64%),linear-gradient(#849fbd 0 50%,#718d51 50%)}
+.track-desert .track-swatch{background:linear-gradient(155deg,transparent 52%,#51413e 52% 64%,transparent 64%),linear-gradient(#d78e70 0 50%,#bf8552 50%)}
+.track-space .track-swatch{background:radial-gradient(circle at 75% 25%,#a093ca 0 12%,transparent 13%),linear-gradient(155deg,transparent 52%,#a5e5fa 52% 56%,#262c40 56% 62%,#7469da 62% 64%,transparent 64%),linear-gradient(#10152d 0 50%,#302e4f 50%)}
+@media(max-width:600px){.race-track-select{gap:5px;margin-bottom:8px}.race-track-option{font-size:12px;gap:5px;padding:6px 5px;min-height:48px}.race-track-option small{font-size:8px}.track-swatch{width:25px;height:23px}}
+@media(max-height:500px) and (orientation:landscape){.race-track-select{margin-bottom:5px}.race-track-option{min-height:34px;padding:4px 8px;font-size:12px}.race-track-option small{display:none}.track-swatch{height:21px;width:25px}}
+@media(max-width:600px){.arcade-race .race-track-option{font-size:11px;gap:5px;padding:6px 5px}.race-track-option>span:last-child{min-width:0;white-space:nowrap}.race-track-option small{font-size:8px;letter-spacing:0}}
+@media(max-width:360px){.arcade-race .race-track-option{justify-content:center;flex-direction:column;gap:5px;min-height:56px;padding:5px 2px}.race-track-option small{display:none}.track-swatch{width:27px;height:18px}}

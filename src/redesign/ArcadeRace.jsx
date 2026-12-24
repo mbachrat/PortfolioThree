@@ -1,12 +1,12 @@
 import React, {useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
+import {tracks,drawSky,roadside} from './ArcadeTracks';
 
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wrap=(x,n)=>((x%n)+n)%n;
 // Alternating sweeps and tighter S-bends; shared path for steering and projection.
 const ROAD_HALF=145;
-const bend=z=>165*Math.sin(z*Math.PI*4/LAP)+72*Math.sin(z*Math.PI*8/LAP+.7)+55*Math.sin(z*Math.PI*2/LAP);
 const BOOST=265, BOOST_TIME=2, PENALTY_TIME=1;
 const questions=[
   {text:'What kind of engineering did Matthew study?',choices:['Mechanical engineering','Civil engineering'],correct:0},
@@ -18,7 +18,8 @@ const questions=[
 ];
 // Two pickups per lap, alternating sides. The first sits on a gentler bend.
 const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.45,.42,.42,-.42,-.42,.42][i],index:i}));
-const fresh=()=>({distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set()});
+const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i===0?{...b,lane:.15}:b)};
+const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set()});
 const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0});
 const cars=[
   {offset:75,speed:148,lane:-.48,color:'#e28c49'},
@@ -38,15 +39,6 @@ function car(ctx,x,y,size,color,steer=0){
   ctx.fillStyle='#233235';ctx.fillRect(-20,-5,40,4);ctx.fillStyle='#eae5c6';ctx.fillRect(-6,-10,12,5);
   ctx.restore();
 }
-function tree(ctx,x,y,size){
-  if(size<3)return;
-  x=Math.round(x);y=Math.round(y);size=Math.round(size);
-  ctx.fillStyle='#564f35';ctx.fillRect(x-size*.08,y-size*.44,size*.16,size*.44);
-  ctx.fillStyle='#284e40';ctx.fillRect(x-size*.36,y-size*.75,size*.72,size*.45);
-  ctx.fillRect(x-size*.22,y-size,size*.44,size*.4);
-  ctx.fillStyle='#437a50';ctx.fillRect(x-size*.25,y-size*.8,size*.33,size*.35);
-  ctx.fillRect(x-size*.14,y-size*.97,size*.21,size*.28);
-}
 function questionBox(ctx,x,y,size){
   if(size<3)return;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/24,size/24);
@@ -60,21 +52,8 @@ function questionBox(ctx,x,y,size){
 }
 function draw(ctx,s){
   ctx.clearRect(0,0,W,H);
-  ctx.fillStyle='#849fbd';ctx.fillRect(0,0,W,HORIZON);
-  ctx.fillStyle='#bacaac';ctx.fillRect(0,75,W,18);
-  ctx.fillStyle='#e4d99c';ctx.fillRect(365,17,33,33);
-  // Distant original pixel-art mountains and layered hills.
-  const shift=Math.round(bend(s.distance)*.1);
-  for(let layer=0;layer<2;layer++){
-    ctx.fillStyle=layer?'#759882':'#687e99';
-    ctx.beginPath();ctx.moveTo(0,HORIZON);
-    for(let x=-24;x<=W+24;x+=16){
-      const v=x+shift*(layer+.5);
-      const y=(layer?75:59)-Math.abs(Math.sin(v*.018+layer)*Math.cos(v*.011))* (layer?17:29);
-      ctx.lineTo(x,Math.round(y/4)*4);
-    }
-    ctx.lineTo(W,HORIZON);ctx.closePath();ctx.fill();
-  }
+  const palette=tracks[s.track],bend=palette.bend;
+  drawSky(ctx,s.track,s,W,HORIZON);
   const project=(d)=>{
     const k=clamp(39/(d+20),.018,1.8);
     const y=HORIZON+101*k;
@@ -86,12 +65,12 @@ function draw(ctx,s){
     const k=(y-HORIZON)/101,dist=39/k-20;
     const z=s.distance+Math.max(0,dist),p=project(Math.max(0,dist));
     const i=Math.floor(z/9), stripe=i%2===0;
-    ctx.fillStyle=stripe?'#69844b':'#718d51';ctx.fillRect(0,y,W,2);
+    ctx.fillStyle=palette.ground[stripe?1:0];ctx.fillRect(0,y,W,2);
     const half=173*k,center=p.center,r=half*.067;
-    ctx.fillStyle=stripe?'#a74344':'#e1dcc2';ctx.fillRect(center-half-r,y,2*(half+r),2);
-    ctx.fillStyle=stripe?'#42494b':'#454d50';ctx.fillRect(center-half,y,half*2,2);
+    ctx.fillStyle=palette.curb[stripe?1:0];ctx.fillRect(center-half-r,y,2*(half+r),2);
+    ctx.fillStyle=palette.road[stripe?1:0];ctx.fillRect(center-half,y,half*2,2);
     if(i%4<2){
-      ctx.fillStyle='#d2cdaa';
+      ctx.fillStyle=palette.lane;
       for(const lane of [-1/3,1/3])ctx.fillRect(center+half*lane-k,y,Math.max(1,2*k),2);
     }
     if(wrap(z,LAP)<4){
@@ -103,14 +82,14 @@ function draw(ctx,s){
   const start=Math.ceil((s.distance+6)/39)*39;
   for(let z=start;z<s.distance+340;z+=39){
     const p=project(z-s.distance),side=Math.floor(z/39)%2?1:-1;
-    objects.push({d:z-s.distance,fn:()=>tree(ctx,p.center+side*p.half*1.48,p.y,p.k*54)});
+    objects.push({d:z-s.distance,fn:()=>roadside(ctx,s.track,p.center+side*p.half*1.48,p.y,p.k*54)});
   }
   cars.forEach(c=>{
     const absolute=c.offset+c.speed*s.time;
     const d=absolute-s.distance;
     if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>car(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.color)});}
   });
-  pickups.forEach(b=>{
+  trackPickups[s.track].forEach(b=>{
     const d=b.z-s.distance;
     if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionBox(ctx,p.center+b.lane*p.half,p.y,30*p.k)});}
   });
@@ -121,10 +100,12 @@ function draw(ctx,s){
 }
 function ArcadeRace({onExit}){
   const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready');
+  const [trackId,setTrackId]=useState('overlook');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null);
   const [pressed,setPressed]=useState({});
   const stageTo=x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});};
-  function start(){state.current=fresh();setHud(initialHud());setQuestion(null);stageTo('running');}
+  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);stageTo('running');}
+  function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);stageTo('ready');}
   function answer(index){
     const s=state.current;
     if(mode.current!=='running'||!s.quiz)return;
@@ -175,6 +156,7 @@ function ArcadeRace({onExit}){
           const boosted=s.boost>0;
           s.speed=clamp(s.speed+clamp(desired-s.speed,-150*dt,boosted?180*dt:75*dt),0,BOOST);
           const nextDistance=s.distance+s.speed*dt;
+          const bend=tracks[s.track].bend;
           const curveDisplacement=(bend(nextDistance)-bend(s.distance))/ROAD_HALF;
           const steeringRate=2.7+.85*s.speed/MAX;
           s.lateral=clamp(s.lateral+s.steer*dt*steeringRate-curveDisplacement,-1.55,1.55);
@@ -184,7 +166,7 @@ function ArcadeRace({onExit}){
             const d=c.offset+c.speed*s.time-s.distance;
             if(d>0&&d<13&&Math.abs(c.lane-s.lateral)<.26){s.speed*=.58;s.hit=.7;break;}
           }
-          for(const box of pickups){
+          for(const box of trackPickups[s.track]){
             if(!s.collected.has(box.index)&&oldDistance<=box.z&&s.distance>=box.z-7&&Math.abs(s.lateral-box.lane)<.32){
               s.collected.add(box.index);s.quiz={index:box.index};setQuestion(box.index);
               input.current={left:false,right:false,brake:false};setPressed({});break;
@@ -202,14 +184,17 @@ function ArcadeRace({onExit}){
     }
     if(stage==='running')frame=requestAnimationFrame(loop);
     return()=>{cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
-  },[stage]);
+  },[stage,trackId]);
   useEffect(()=>{window.scrollTo(0,0);},[]);
   const activeQuestion=question==null?null:questions[question];
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
   return <main className="arcade-race">
     <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — CONCEPT GT</span></header>
     <section className="race-console" aria-label="Retro arcade racing game">
-      <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>Overlook Circuit</h1></div><span>3 LAPS / GT CLASS</span></div>
+      <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><span>3 LAPS / GT CLASS</span></div>
+      {(stage==='ready'||stage==='finished')&&<div className="race-track-select" role="group" aria-label="Choose race map">
+        {Object.entries(tracks).map(([id,track])=><button key={id} type="button" aria-pressed={trackId===id} onClick={()=>chooseTrack(id)} className={'race-track-option track-'+id}><span className="track-swatch" aria-hidden="true"/><span>{track.label}<small>{track.terrain}</small></span></button>)}
+      </div>}
       <div className="race-screen">
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
