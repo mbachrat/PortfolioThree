@@ -88,7 +88,7 @@ const Portfolio = ({ portfolioref }) => {
           sub="Personal Website updates"
           desc="My personal website updates throughout my learning journey. A front end portfolio built with React, React Router, and CSS."
           src={Archive}
-          demoLink="/webhistory"
+          demoLink="/archive/history"
           codeLink="https://github.com/stars/mbachrat/lists/web-portfolios"
           tech="React.js, React Router, CSS"
           date="2021"

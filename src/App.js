@@ -10,11 +10,12 @@ import GlobalStyles from './styles/GlobalStyles';
 import { ThemeProvider } from 'styled-components';
 import { darkTheme } from './styles/theme';
 import React from 'react';
+import Redesign from './redesign/Redesign';
 
 function App() {
   return (
     <Routes>
-      <Route path='/WebHistory' element = {<ThemeProvider theme={darkTheme}>
+      <Route path='/archive/history' element = {<ThemeProvider theme={darkTheme}>
           <GlobalStyles/>
           <div>
             <InputWeb />
@@ -22,7 +23,7 @@ function App() {
           </ThemeProvider>}/>
       
       
-      <Route path='/' element = { <ThemeProvider theme={darkTheme}>
+      <Route path='/archive/2022' element = { <ThemeProvider theme={darkTheme}>
           <GlobalStyles/>
           <div className="App">
             <Nav/>
@@ -34,6 +35,7 @@ function App() {
           </ThemeProvider>}/>
        
          
+      <Route path='*' element={<Redesign/>}/>
       </Routes>
   );
 }
