@@ -8,7 +8,7 @@ import webTwo from '../assets/images/webTwo-preview.webp';
 import webThree from '../assets/images/webThree-preview.webp';
 import garage from '../assets/images/GarageBackground.webp';
 import './Redesign.css';
-import SilkBackdrop from './SilkBackdrop';
+import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
 
 const projects = [
@@ -35,7 +35,7 @@ function Splash() {
     timer.current = setTimeout(() => navigate('/about', { state: { fromSplash: true } }), 760);
   };
   return <main className={'splash' + (entering ? ' entering' : '')}>
-    <SilkBackdrop paused={entering}/>
+    <PixelTrailBackdrop paused={entering}/>
     <button className="wordmark" onClick={enter} aria-label="Enter Matthew Bachraty's portfolio">
       {/* Replace this placeholder with Matthew's custom SVG when ready. */}
       <span className="wordmark-text">Matthew Bachraty</span><sup className="trademark">TM</sup>
