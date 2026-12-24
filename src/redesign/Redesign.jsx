@@ -7,6 +7,8 @@ import webOne from '../assets/images/webOne-preview.webp';
 import webTwo from '../assets/images/webTwo-preview.webp';
 import webThree from '../assets/images/webThree-preview.webp';
 import garage from '../assets/images/GarageBackground.webp';
+import nameWordmark from '../assets/images/NameWordmark.svg';
+import portfolioLogo from '../assets/images/PortfolioLogo.svg';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
@@ -56,8 +58,7 @@ function Splash() {
   return <main className={'splash' + (entering ? ' entering' : '')}>
     <PixelTrailBackdrop paused={entering}/>
     <button className="wordmark" onClick={enter} aria-label="Enter Matthew Bachraty's portfolio">
-      {/* Replace this placeholder with Matthew's custom SVG when ready. */}
-      <span className="wordmark-text">Matthew Bachraty</span><sup className="trademark">TM</sup>
+      <img className="wordmark-image" src={nameWordmark} alt="" width="387.05" height="78.67" draggable="false" />
     </button>
     <div className="ivory-reveal" aria-hidden="true"/>
   </main>;
@@ -70,7 +71,7 @@ function Navigation({ dark = false }) {
     }
   };
   return <nav className={'portfolio-nav' + (dark ? ' dark' : '')} aria-label="Portfolio navigation">
-    <Link className="home-mark" to="/" aria-label="Return to homepage" title="Home">MB</Link>
+    <Link className="home-mark" to="/" aria-label="Return to homepage" title="Home"><img className="home-mark-image" src={portfolioLogo} alt="" width="49.34" height="79.7" draggable="false" /></Link>
     <NavLink to="/about">About</NavLink><NavLink to="/projects" onClick={enterProjects}>Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
   </nav>;
 }
