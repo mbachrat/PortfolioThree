@@ -5,7 +5,7 @@ import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
 import {readWorldRecords,submitWorldRecord,recordDate} from './ArcadeLeaderboard';
 import {readBestTimes,saveBestTimes,rivalsDistance,questionBox,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
 
-const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
+const W=480,H=270, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Alternating sweeps and tighter S-bends; shared path for steering and projection.
 const ROAD_HALF=145;
@@ -29,6 +29,10 @@ const cars=[
   {offset:23,speed:177,lane:-.35,model:'hatch'},
 ];
 function draw(ctx,s){
+  // Keep a fixed low-res width, but adapt the camera to the screen aspect
+  // without stretching the sprites or cropping the driving lanes.
+  const H=ctx.canvas.height,HORIZON=Math.round(H*(H>W ? .31 : .337));
+  const playerY=Math.round(H*(H>W ? .84 : .904)),playerSize=H>W?104:79;
   ctx.clearRect(0,0,W,H);
   ctx.save();
   if(Math.abs(s.bank)>.001){ctx.translate(W/2,H/2);ctx.rotate(s.bank);ctx.scale(1.05,1.05);ctx.translate(-W/2,-H/2);}
@@ -36,7 +40,7 @@ function draw(ctx,s){
   drawSky(ctx,s.track,s,W,HORIZON);
   const project=(d)=>{
     const k=clamp(39/(d+20),.018,1.8);
-    const y=HORIZON+101*k;
+    const y=HORIZON+(H-HORIZON)/1.77*k;
     const center=W/2+(bend(s.distance+d)-bend(s.distance)-s.lateral*ROAD_HALF)*k*173/ROAD_HALF;
     return {y,center,half:173*k,k};
   };
@@ -59,31 +63,40 @@ function draw(ctx,s){
   });
   objects.sort((a,b)=>b.d-a.d).forEach(o=>o.fn());
   ctx.restore();
-  drawSpeedLines(ctx,s,W,H);drawSmoke(ctx,s);
+  drawSpeedLines(ctx,s,W,H);ctx.save();ctx.translate(W/2,playerY);ctx.scale(playerSize/79,playerSize/79);ctx.translate(-W/2,-244);drawSmoke(ctx,s);
   if(s.boost>0){ctx.fillStyle='#e6c361';ctx.fillRect(W/2-25,244,8,7);ctx.fillRect(W/2+17,244,8,7);ctx.fillStyle='#fff1b0';ctx.fillRect(W/2-23,246,4,7);ctx.fillRect(W/2+19,246,4,7);}
   const red=s.penalty>0&&(window.matchMedia('(prefers-reduced-motion: reduce)').matches||Math.floor(s.penalty*4)%2===1);
-  drawPlayer(ctx,W/2,244,79,red,s.hit>0&&Math.floor(s.hit*14)%2,s.steer);
+  drawPlayer(ctx,W/2,244,79,red,s.hit>0&&Math.floor(s.hit*14)%2,s.steer);ctx.restore();
 }
 function ArcadeRace({onExit}){
-  const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  const shell=useRef(null),canvas=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
   const [worldRecords,setWorldRecords]=useState({}),[onlineStatus,setOnlineStatus]=useState('loading'),[newWorldRecord,setNewWorldRecord]=useState(false);
-  const [pressed,setPressed]=useState({}),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
-  const stageTo=useCallback(x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});},[]);
-  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
+  const [stick,setStick]=useState(0),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
+  const resetInput=useCallback(()=>{pointer.current=null;input.current={left:false,right:false,brake:false,analog:0};setStick(0);},[]);
+  const stageTo=useCallback(x=>{mode.current=x;setStage(x);resetInput();},[resetInput]);
+  function enterFullscreen(){
+    const el=shell.current;
+    if(el?.requestFullscreen&&!document.fullscreenElement){try{el.requestFullscreen({navigationUI:'hide'}).catch(()=>{});}catch{}}
+  }
+  const leaveFullscreen=useCallback(()=>{
+    if(document.fullscreenElement===shell.current){try{document.exitFullscreen().catch(()=>{});}catch{}}
+  },[]);
+  function exitRace(){leaveFullscreen();onExit();}
+  function start(){enterFullscreen();state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
   function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
-  function answer(index){
+  const answer=useCallback((index)=>{
     const s=state.current;
     if(mode.current!=='running'||!s.quiz||s.quiz.remaining<=0)return;
     const correct=questions[s.quiz.index].correct===index;
     s.quiz=null;
     if(correct){s.boost=BOOST_TIME;s.penalty=0;s.speed=Math.max(s.speed,BOOST);}
     else{s.penalty=PENALTY_TIME;s.boost=0;s.speed=Math.min(s.speed,80);}
-    input.current={left:false,right:false,brake:false};setPressed({});setQuestion(null);setQuizTime(0);setQuizReveal(false);
+    resetInput();setQuestion(null);setQuizTime(0);setQuizReveal(false);
     setHud(h=>({...h,speed:Math.round(s.speed),boost:s.boost,penalty:s.penalty}));
-  }
+  },[resetInput]);
   const togglePause=useCallback(()=>{
     if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}
     else if(mode.current==='paused')stageTo(resumeMode.current);
@@ -94,15 +107,28 @@ function ArcadeRace({onExit}){
       const next={...bestRef.current,[s.track]:s.time};bestRef.current=next;
       saveBestTimes(next);setBestTimes(next);setNewRecord(true);
     }else setNewRecord(false);
-    stageTo('finished');
+    stageTo('finished');leaveFullscreen();
     // Submit only actual completed races; local bests remain available offline.
     submitWorldRecord(s.track,s.time).then(({records,newRecord})=>{
       setWorldRecords(records);setOnlineStatus('ready');
       if(mode.current==='finished'&&state.current===s)setNewWorldRecord(newRecord);
     }).catch(()=>setOnlineStatus('offline'));
-  },[stageTo]);
-  const hold=(key,val)=>{input.current[key]=val;setPressed(p=>({...p,[key]:val}));};
-  const touch=key=>({onPointerDown:e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);hold(key,true);},onPointerUp:()=>hold(key,false),onPointerCancel:()=>hold(key,false),onLostPointerCapture:()=>hold(key,false)});
+  },[stageTo,leaveFullscreen]);
+  function moveStick(e){
+    if(pointer.current!==e.pointerId||mode.current!=='running'||state.current.quiz)return;
+    const rect=e.currentTarget.getBoundingClientRect();
+    const raw=clamp((e.clientX-rect.left-rect.width/2)/(rect.width*.32),-1,1);
+    const steer=Math.abs(raw)<.10?0:Math.sign(raw)*(Math.abs(raw)-.10)/.90;
+    input.current.analog=steer;setStick(raw);
+  }
+  function startStick(e){
+    if(pointer.current!==null||mode.current!=='running'||state.current.quiz)return;
+    e.preventDefault();pointer.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e);
+  }
+  function releaseStick(e){
+    if(pointer.current!==e.pointerId)return;
+    pointer.current=null;input.current.analog=0;setStick(0);
+  }
   useEffect(()=>{
     const ctx=canvas.current.getContext('2d',{alpha:false});
     if(!ctx)return;
@@ -110,7 +136,18 @@ function ArcadeRace({onExit}){
     let frame=0,last=0,lastHud=0,lastQuizHud=0;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const drawCurrent=()=>draw(ctx,state.current);
-    drawCurrent();raceSprites.forEach(sprite=>sprite.addEventListener('load',drawCurrent));
+    const resize=()=>{
+      const el=canvas.current;
+      if(!el)return;
+      const rect=el.getBoundingClientRect();
+      if(rect.width>0&&rect.height>0){
+        const height=Math.round(clamp(W*rect.height/rect.width,165,1250));
+        if(el.height!==height){el.height=height;ctx.imageSmoothingEnabled=false;}
+      }
+      drawCurrent();
+    };
+    const observer=new ResizeObserver(resize);observer.observe(canvas.current);
+    resize();raceSprites.forEach(sprite=>sprite.addEventListener('load',drawCurrent));
     const keyMap={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowDown:'brake',s:'brake',S:'brake'};
     function key(e){
       if(mode.current==='running'&&state.current.quiz&&e.type==='keydown'&&!e.repeat&&['1','2'].includes(e.key)){e.preventDefault();answer(Number(e.key)-1);return;}
@@ -122,6 +159,8 @@ function ArcadeRace({onExit}){
     }
     const pause=()=>{if(mode.current==='running'||mode.current==='countdown'){resumeMode.current=mode.current;stageTo('paused');}};
     const visibility=()=>{if(document.hidden)pause();};
+    const fullChanged=()=>{if(!document.fullscreenElement)pause();resize();};
+    document.addEventListener('fullscreenchange',fullChanged);
     window.addEventListener('keydown',key);window.addEventListener('keyup',key);
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
     function loop(now){
@@ -145,7 +184,7 @@ function ArcadeRace({onExit}){
             if(s.quiz.reveal===0){
               // An unanswered timeout never grants an effect or penalty.
               s.quiz=null;setQuestion(null);setQuizReveal(false);
-              input.current={left:false,right:false,brake:false};setPressed({});
+              resetInput();
             }
           }else{
             s.quiz.remaining=Math.max(0,s.quiz.remaining-elapsed);
@@ -156,7 +195,7 @@ function ArcadeRace({onExit}){
             }
           }
         }else{
-          s.steer=Number(i.right)-Number(i.left);
+          s.steer=clamp(Number(i.right)-Number(i.left)+i.analog,-1,1);
           const off=Math.abs(s.lateral)>.82;
           const desired=i.brake?55:off?58:s.penalty>0?80:s.boost>0?BOOST:MAX;
           const boosted=s.boost>0;
@@ -175,7 +214,7 @@ function ArcadeRace({onExit}){
           for(const box of trackPickups[s.track]){
             if(!s.collected.has(box.index)&&oldDistance<=box.z&&s.distance>=box.z-7&&Math.abs(s.lateral-box.lane)<.32){
               s.collected.add(box.index);s.quiz={index:box.index,remaining:QUIZ_TIME};setQuestion(box.index);setQuizTime(QUIZ_TIME);setQuizReveal(false);lastQuizHud=now;
-              input.current={left:false,right:false,brake:false};setPressed({});break;
+              resetInput();break;
             }
           }
           if(s.distance>=LAP*LAPS){s.distance=LAP*LAPS;finish(s);}
@@ -190,8 +229,8 @@ function ArcadeRace({onExit}){
       if(mode.current==='running'||mode.current==='countdown')frame=requestAnimationFrame(loop);
     }
     if(stage==='running'||stage==='countdown')frame=requestAnimationFrame(loop);
-    return()=>{cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
-  },[stage,trackId,togglePause,finish,stageTo]);
+    return()=>{observer.disconnect();document.removeEventListener('fullscreenchange',fullChanged);cancelAnimationFrame(frame);raceSprites.forEach(sprite=>sprite.removeEventListener('load',drawCurrent));window.removeEventListener('keydown',key);window.removeEventListener('keyup',key);window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',visibility);};
+  },[stage,trackId,togglePause,finish,stageTo,resetInput,answer]);
   useEffect(()=>{
     window.scrollTo(0,0);
     let active=true;
@@ -203,8 +242,9 @@ function ArcadeRace({onExit}){
   const worldRecord=worldRecords[trackId];
   const offlineBest=onlineStatus==='offline'&&!worldRecord?bestTimes[trackId]:null;
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
-  return <main className="arcade-race">
-    <header className="race-header"><button onClick={onExit} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — BMW M5</span></header>
+  const fullscreen=['countdown','running','paused'].includes(stage);
+  return <main ref={shell} className={'arcade-race'+(fullscreen?' race-fullscreen':'')}>
+    <header className="race-header"><button onClick={exitRace} className="race-back">← Garage</button><span>MB / ARCADE</span><span>01 — BMW M5</span></header>
     <section className="race-console" aria-label="Retro arcade racing game">
       <div className="race-title"><div><p>THE GARAGE PRESENTS</p><h1>{tracks[trackId].name}</h1></div><div className="race-title-meta"><span>3 LAPS / GT CLASS</span><div className="race-world-record" aria-label="World record"><span>{offlineBest?'LOCAL BEST':'WORLD RECORD'}</span><strong>{worldRecord?(worldRecord.timeMs/1000).toFixed(1)+'s':offlineBest?offlineBest.toFixed(1)+'s':onlineStatus==='loading'?'…':'—'}</strong><small>{worldRecord?recordDate(worldRecord.achievedAt):onlineStatus==='offline'?'OFFLINE':onlineStatus==='loading'?'CONNECTING':'BE THE FIRST'}</small></div></div></div>
       {(stage==='ready'||stage==='finished')&&<div className="race-track-select" role="group" aria-label="Choose race map">
@@ -213,6 +253,8 @@ function ArcadeRace({onExit}){
       <div className="race-screen">
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
+        {fullscreen&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
+        {stage==='running'&&!activeQuestion&&<div className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(stick*100)} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + '+(stick*68)+'%),-50%)'}} aria-hidden="true"/></div>}
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
         {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
           <p>QUESTION BOX · SLOW MOTION</p>
@@ -230,13 +272,10 @@ function ArcadeRace({onExit}){
           <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
           <span>{stage==='finished'?'Time: '+time+' seconds'+(worldRecord?' · World: '+(worldRecord.timeMs/1000).toFixed(1)+'s':''):stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and collect ? boxes for boosts.'}</span>
           <button onClick={stage==='paused'?togglePause:start}>{stage==='finished'?'Race again':stage==='paused'?'Resume':'Start race'}</button>
+          {stage==='paused'&&<button className="race-garage-action" onClick={exitRace}>Back to garage</button>}
         </div></div>}
       </div>
-      <div className="race-control-bar">
-        <div className="race-steering"><button aria-label="Steer left" className={pressed.left?'held':''} {...touch('left')}>◀</button><button aria-label="Steer right" className={pressed.right?'held':''} {...touch('right')}>▶</button></div>
-        <div className="race-key-help">← → STEER<br/>↓ BRAKE · AUTO THROTTLE</div>
-        <div className="race-actions"><button onClick={togglePause} disabled={!['running','paused','countdown'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
-      </div>
+      {!fullscreen&&<div className="race-control-bar"><div className="race-key-help">← → STEER · ↓ BRAKE · AUTO THROTTLE</div><div className="race-touch-help">DRAG TO STEER · AUTO THROTTLE</div></div>}
     </section>
   </main>;
 }

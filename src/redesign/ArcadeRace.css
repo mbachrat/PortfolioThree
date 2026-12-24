@@ -78,3 +78,30 @@
 .race-world-record{border:1px solid #887a4d;background:#222923;display:grid;grid-template-columns:1fr auto;align-items:end;gap:3px 12px;text-align:right;padding:8px 13px;color:#e4cf8d;min-width:170px}.race-world-record>span{font-size:10px;letter-spacing:.12em}.race-world-record strong{grid-row:1/3;grid-column:2;font-size:clamp(24px,3vw,34px);line-height:.98;font-weight:800;letter-spacing:-.04em}.race-world-record small{font-size:10px;letter-spacing:.04em;color:#d6d9bd;grid-column:1;grid-row:2}
 @media(max-width:600px){.race-title-meta{align-items:flex-end}.race-world-record{padding:6px 8px;min-width:159px;gap:2px 8px}.race-world-record>span,.race-world-record small{font-size:8px}.race-world-record strong{font-size:22px}}
 @media(max-height:500px) and (orientation:landscape){.race-world-record{padding:4px 7px;min-width:145px}.race-world-record strong{font-size:20px}.race-title-meta{align-items:flex-end}}
+
+/* Active races use the full visual viewport (native fullscreen when supported,
+   including a CSS fallback for mobile browsers without the Fullscreen API). */
+.arcade-race.race-fullscreen{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;min-height:0;padding:0;gap:0;overflow:hidden;overscroll-behavior:none;z-index:9999;display:block}
+.arcade-race.race-fullscreen .race-header,.arcade-race.race-fullscreen .race-title,.arcade-race.race-fullscreen .race-control-bar{display:none}
+.arcade-race.race-fullscreen .race-console{width:100%;height:100%;max-width:none;padding:0;border:0;background:none;box-shadow:none}
+.arcade-race.race-fullscreen .race-screen{width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;touch-action:none}
+.race-fullscreen .race-hud{padding:calc(12px + env(safe-area-inset-top,0px)) calc(76px + env(safe-area-inset-right,0px)) 18px calc(14px + env(safe-area-inset-left,0px));font-size:clamp(12px,2vw,24px);gap:8px}
+.race-pause-button{position:absolute;z-index:5;top:calc(8px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:grid;place-items:center;width:48px;height:48px;background:#111b20a8;border:1px solid #ffffff6b;color:#f4edcf;border-radius:6px;touch-action:manipulation}
+.race-pause-button:focus-visible,.race-joystick:focus-visible{outline:2px solid #e4cf8d;outline-offset:3px}
+.race-fullscreen .race-overlay-panel{width:min(90%,420px);max-width:90%;padding:clamp(18px,3vw,32px);gap:12px}
+.race-fullscreen .race-overlay-panel button{min-height:46px;min-width:160px}
+.race-fullscreen .race-overlay-panel .race-garage-action{background:transparent;color:#eae8df;border:1px solid #82938a;border-bottom-width:1px}
+.race-fullscreen .race-quiz-panel{width:min(91%,470px);gap:10px}
+.race-fullscreen .race-quiz-panel button{min-width:0}
+.race-fullscreen .race-offroad{top:calc(62px + env(safe-area-inset-top,0px));white-space:nowrap}
+.race-joystick{position:absolute;z-index:2;display:none;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:calc(20px + env(safe-area-inset-left,0px));width:112px;height:112px;border:1.5px solid #f4edcf80;background:#101b1d35;border-radius:50%;touch-action:none;user-select:none;cursor:grab;--thumb:56px}
+.race-joystick:active{cursor:grabbing}
+.race-joystick-thumb{position:absolute;left:50%;top:50%;width:var(--thumb);height:var(--thumb);background:#eae8df47;border:1.5px solid #f4edcf9c;border-radius:50%;pointer-events:none;box-shadow:0 2px 8px #0004}
+.race-joystick-left,.race-joystick-right{position:absolute;top:50%;transform:translateY(-50%);color:#f4edcf9c;font-size:22px;line-height:1;pointer-events:none}
+.race-joystick-left{left:8px}.race-joystick-right{right:8px}
+.race-touch-help{display:none;color:#a0aea5;font-size:11px;text-align:center;width:100%}
+.race-control-bar .race-key-help{width:100%}
+@media(pointer:coarse),(max-width:760px){.race-joystick{display:block}.race-touch-help{display:block}.race-key-help{display:none}}
+@media(max-width:600px) and (orientation:portrait){.race-fullscreen .race-hud{display:grid;grid-template-columns:repeat(2,auto);justify-content:space-between;gap:4px 12px;padding-bottom:24px}.race-fullscreen .race-hud>div{white-space:nowrap}.race-fullscreen .race-offroad{top:calc(72px + env(safe-area-inset-top,0px))}.race-fullscreen .race-quiz-panel{padding:16px;gap:12px}.race-fullscreen .race-quiz-panel h2{font-size:18px}.race-fullscreen .race-quiz-options button{font-size:13px;min-height:54px}.race-joystick{bottom:calc(22px + env(safe-area-inset-bottom,0px));left:calc(16px + env(safe-area-inset-left,0px))}}
+@media(max-height:500px) and (orientation:landscape){.race-joystick{width:92px;height:92px;--thumb:46px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}.race-fullscreen .race-overlay-panel{padding:12px;gap:6px}.race-fullscreen .race-quiz-panel{padding:10px;gap:6px}.race-fullscreen .race-quiz-panel h2{font-size:17px}}
+@media(max-width:600px) and (orientation:portrait){.race-fullscreen .race-hud{font-size:15px}.race-fullscreen .race-hud small{font-size:.7em}}
