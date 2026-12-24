@@ -12,24 +12,18 @@ import portfolioLogo from '../assets/images/PortfolioLogo.svg';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
-import garageSound from '../assets/sounds/garage.mp3';
 import clickSound from '../assets/sounds/click.mp3';
 
-let garageAudio, clickAudio;
-function playProjectSound(type) {
-  const isGarage = type === 'garage';
-  const audio = isGarage
-    ? (garageAudio ||= new Audio(garageSound))
-    : (clickAudio ||= new Audio(clickSound));
-  audio.volume = isGarage ? 0.25 : 0.22;
+let clickAudio;
+function playProjectClick() {
+  const audio = (clickAudio ||= new Audio(clickSound));
+  audio.volume = 0.22;
   audio.currentTime = 0;
   // A blocked browser audio policy should never interrupt navigation.
   audio.play().catch(() => {});
 }
-function stopProjectSounds() {
-  for (const audio of [garageAudio, clickAudio]) {
-    if (audio) { audio.pause(); audio.currentTime = 0; }
-  }
+function stopProjectClick() {
+  if (clickAudio) { clickAudio.pause(); clickAudio.currentTime = 0; }
 }
 
 const projects = [
@@ -64,15 +58,9 @@ function Splash() {
   </main>;
 }
 function Navigation({ dark = false }) {
-  const { pathname } = useLocation();
-  const enterProjects = e => {
-    if (pathname !== '/projects' && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-      playProjectSound('garage');
-    }
-  };
   return <nav className={'portfolio-nav' + (dark ? ' dark' : '')} aria-label="Portfolio navigation">
     <Link className="home-mark" to="/" aria-label="Return to homepage" title="Home"><img className="home-mark-image" src={portfolioLogo} alt="" width="49.34" height="79.7" draggable="false" /></Link>
-    <NavLink to="/about">About</NavLink><NavLink to="/projects" onClick={enterProjects}>Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
+    <NavLink to="/about">About</NavLink><NavLink to="/projects">Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
   </nav>;
 }
 const socialLinks = [
@@ -109,16 +97,16 @@ function Archives() {
 function Projects() {
   const [selected, setSelected] = useState(0);
   const change = useCallback(delta => {
-    playProjectSound('click');
+    playProjectClick();
     setSelected(i => (i + delta + projects.length) % projects.length);
   }, []);
   const selectProject = i => {
     if (i !== selected) {
-      playProjectSound('click');
+      playProjectClick();
       setSelected(i);
     }
   };
-  useEffect(() => () => stopProjectSounds(), []);
+  useEffect(() => () => stopProjectClick(), []);
   useEffect(() => {
     const handler = e => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); change(e.key === 'ArrowRight' ? 1 : -1); }
