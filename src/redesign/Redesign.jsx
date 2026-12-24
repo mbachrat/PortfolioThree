@@ -33,7 +33,7 @@ const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
   { name: 'The Hungry Goat Pizza', type: 'Online store', year: '2023', description: 'An online reservation experience for a local pizza business.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL · Firebase', image: hungryGoat, url: 'https://www.thehungrygoatpizza.com/', overview: 'https://dribbble.com/shots/22361602-THE-GOAT-PIZZA' },
   { name: 'SMS Loops', type: 'Web app', year: '2023', description: 'An application that helps companies create referral campaigns using text messages.', stack: 'React · TypeScript · Tailwind · Node.js · Gatsby · PostgreSQL', image: smsLoops, url: 'https://smsloops.com/', overview: 'https://fern-plough-8c1.notion.site/SMS-LOOPS-OVERVIEW-6cb7f40519e84beaad1165bc7eea1635' },
-  { name: 'BMW M5', car: true, description: 'A little detour from the usual projects. Take the M5 out for a spin.', image: showroomBMW, stats: [['Race speed', '200 km/h'], ['Drive', 'RWD'], ['Class', 'Arcade GT']] },
+  { name: 'BMW M5', car: true, description: 'A little detour from the usual projects. Take the M5 out for a spin.', image: showroomBMW, stats: [['Race speed', '200 km/h'], ['Drive', 'AWD'], ['Class', 'Arcade GT']] },
 ];
 
 const archives = [
