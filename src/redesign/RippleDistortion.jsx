@@ -127,7 +127,11 @@ void main() {
     vec3 light = normalize(vec3(-0.35, 0.55, 1.0));
     float raw = pow(max(dot(normal, light), 0.0), 22.0);
     float flatSpec = pow(max(light.z, 0.0), 22.0);
-    color += uHighlight * clamp((raw - flatSpec) / max(1.0 - flatSpec, 0.0001), 0.0, 1.0) * uGlint;
+    float highlight = clamp((raw - flatSpec) / max(1.0 - flatSpec, 0.0001), 0.0, 1.0);
+    // The flat charcoal plate needs a small shaded edge as well as the highlight
+    // to make the moving displacement visible without adding a permanent texture.
+    float shade = clamp((light.z - dot(normal, light)) * 1.4, 0.0, 1.0);
+    color += uHighlight * (highlight - .36 * shade) * uGlint;
   }
 
   gl_FragColor = vec4(color, 1.0);

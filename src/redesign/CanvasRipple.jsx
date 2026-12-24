@@ -54,11 +54,11 @@ export default function CanvasRipple({src,paused}) {
       const active=[];
       for(const wave of waves){
         const age=(now-wave.time)/1000;
-        const opacity=Math.exp(-age*Math.log(500)/3.8);
+        const opacity=Math.exp(-age*Math.log(500)/3.2);
         if(opacity<.025)continue;
         active.push(wave);
-        const growth=1.5+(7.5-1.5)*(1-Math.exp(-age*1.09));
-        const radius=175*growth*.5*(w/cssW);
+        const growth=1.5+(6-1.5)*(1-Math.exp(-age*1.09));
+        const radius=90*growth*.5*(w/cssW);
         const centerX=wave.x*w,centerY=wave.y*h;
         const minX=Math.max(0,Math.floor(centerX-radius)),maxX=Math.min(w-1,Math.ceil(centerX+radius));
         const minY=Math.max(0,Math.floor(centerY-radius)),maxY=Math.min(h-1,Math.ceil(centerY+radius));
@@ -88,8 +88,8 @@ export default function CanvasRipple({src,paused}) {
           const ix=(y0*w+x0)*4,ix2=ix+w*4;
           const val=(original[ix]*(1-fx)+original[ix+4]*fx)*(1-fy)+(original[ix2]*(1-fx)+original[ix2+4]*fx)*fy;
           const ex=field[i+1]-field[i-1],ey=field[i+w]-field[i-w];
-          const glint=Math.min(11,Math.max(0,(-ex*.35-ey*.55)*320));
-          const target=i*4,shade=Math.min(255,val+glint);
+          const glint=Math.min(11,Math.max(-5,(-ex*.35-ey*.55)*320));
+          const target=i*4,shade=Math.max(0,Math.min(255,val+glint));
           pixels[target]=shade;pixels[target+1]=shade;pixels[target+2]=shade;
         }
       }
