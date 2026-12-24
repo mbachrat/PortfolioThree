@@ -103,53 +103,74 @@ function getTexture(track,kind){
   }
   ctx.putImageData(image,0,0);textures.set(key,c);return c;
 }
-function texTriangle(ctx,texture,a,b,c,reverse){
-  // Round projected vertices to the pixel grid; interpolate UVs affinely.
-  const A=a.map(Math.round),B=b.map(Math.round),C=c.map(Math.round);
-  const d=reverse?-TEX:TEX,ax=(B[0]-A[0])/d,ay=(B[1]-A[1])/d,bx=(C[0]-A[0])/d,by=(C[1]-A[1])/d;
-  ctx.save();ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.lineTo(...C);ctx.closePath();ctx.clip();
-  ctx.transform(ax,ay,bx,by,A[0]-(reverse?(ax+bx)*TEX:0),A[1]-(reverse?(ay+by)*TEX:0));
-  ctx.drawImage(texture,0,0);ctx.restore();
+// A reusable CanvasPattern per context avoids clipping and drawing four or
+// eight individual texture triangles for every near road strip. Its affine
+// shear follows the projected center line while the polygon keeps true edges.
+const patterns=new WeakMap();
+function texturePattern(ctx,texture){
+  let map=patterns.get(ctx);
+  if(!map){map=new Map();patterns.set(ctx,map);}
+  if(!map.has(texture))map.set(texture,ctx.createPattern(texture,'repeat'));
+  return map.get(texture);
 }
-function tile(ctx,texture,a,b,c,d){
-  texTriangle(ctx,texture,a,b,d,false);texTriangle(ctx,texture,c,d,b,true);
+function roadStrip(ctx,a,b,l,r,color){
+  ctx.fillStyle=color;ctx.beginPath();
+  ctx.moveTo(a.center+a.half*l,a.y);ctx.lineTo(a.center+a.half*r,a.y);
+  ctx.lineTo(b.center+b.half*r,b.y);ctx.lineTo(b.center+b.half*l,b.y);
+  ctx.closePath();ctx.fill();
 }
-// A projected strip mesh. Color and texture detail are attached to world-space
-// segments, producing an intentionally low-resolution affine texture feel.
+function texturedStrip(ctx,pattern,matrix,a,b,l,r,repeats,opacity){
+  if(!pattern||!matrix||!pattern.setTransform||opacity<=0)return;
+  const center=(l+r)/2,aw=a.half*(r-l),bw=b.half*(r-l);
+  const ax=a.center+a.half*center,bx=b.center+b.half*center;
+  matrix.a=(aw+bw)*.5/(TEX*repeats);matrix.b=0;
+  matrix.c=(bx-ax)/TEX;matrix.d=(b.y-a.y)/TEX;
+  matrix.e=ax-aw*.5;matrix.f=a.y;
+  pattern.setTransform(matrix);ctx.globalAlpha=opacity;
+  roadStrip(ctx,a,b,l,r,pattern);ctx.globalAlpha=1;
+}
+// Project coordinates continuously, rather than snapping near road edges to
+// whole pixels on each frame. The low resolution and diffuse texture still
+// provide the PS1 look, but motion along a curved road is less jumpy.
 export function drawRoad(ctx,track,distance,project,w,h,horizon){
   const p=tracks[track],seg=9,end=distance+640;
-  const asphalt=getTexture(track,'road'),earth=getTexture(track,'ground');
+  const asphalt=texturePattern(ctx,getTexture(track,'road')),earth=texturePattern(ctx,getTexture(track,'ground'));
+  const matrix=typeof DOMMatrix==='undefined'?null:new DOMMatrix();
   ctx.fillStyle=p.fog;ctx.fillRect(0,horizon,w,h-horizon);
-  const edge=(v,l)=>v.center+v.half*l;
-  const point=(v,l)=>[edge(v,l),v.y];
-  const strip=(a,b,l,r,color)=>poly(ctx,color,[point(a,l),point(a,r),point(b,r),point(b,l)]);
-  const far=project(640);poly(ctx,fog(p.road[0],p.fog,640),[[far.center,horizon],[edge(far,1),far.y],[edge(far,-1),far.y]]);
+  const far=project(640);
+  poly(ctx,fog(p.road[0],p.fog,640),[[far.center,horizon],[far.center+far.half,far.y],[far.center-far.half,far.y]]);
+  let a=project(Math.max(0,Math.floor(end/seg)*seg-distance));
   for(let z=Math.floor(end/seg)*seg;z>distance-seg;z-=seg){
     const farD=Math.max(0,z-distance),nearD=Math.max(0,z-seg-distance);
     if(farD<=nearD)continue;
-    const a=project(farD),b=project(nearD),i=Math.floor(z/seg),stripe=i%2===0;
-    if(Math.round(b.y)<=Math.round(a.y))continue;
-    const shade=(color)=>fog(color,p.fog,farD);
-    // Triangulate ground slabs next to the road instead of full-width stripes.
-    ctx.fillStyle=shade(p.ground[i%2]);ctx.fillRect(0,Math.round(a.y),w,Math.round(b.y)-Math.round(a.y));
+    const b=project(nearD),i=Math.floor(z/seg),stripe=i%2===0;
+    // Reuse the near edge as the next strip's far edge. Projected far
+    // strips below one output pixel need not be painted individually.
+    if((b.y-a.y)*ctx.canvas.width/w<.55&&nearD>185){continue;}
+    const shade=color=>fog(color,p.fog,farD);
+    ctx.fillStyle=shade(p.ground[i%2]);ctx.fillRect(0,a.y,w,b.y-a.y+.35);
     for(const sign of [-1,1]){
       const q=sign*1.08,r=sign*(2.8+noise(i)*.5);
-      poly(ctx,shade(p.ground[2]),[point(a,q),point(a,r),point(b,r)]);
-      poly(ctx,shade(p.ground[3]),[point(a,q),point(b,r),point(b,q)]);
+      roadStrip(ctx,a,b,q,r,shade(p.ground[2]));
+      ctx.fillStyle=shade(p.ground[3]);ctx.beginPath();ctx.moveTo(a.center+a.half*q,a.y);ctx.lineTo(b.center+b.half*r,b.y);ctx.lineTo(b.center+b.half*q,b.y);ctx.closePath();ctx.fill();
     }
-    strip(a,b,-1.075,-1,shade(p.curb[stripe?1:0]));
-    strip(a,b,1,1.075,shade(p.curb[stripe?1:0]));
-    strip(a,b,-1,1,shade(p.road[i%3===0?1:0]));
-    // Texture only nearby, visible polygons; distant polygons use vertex fog.
-    if(farD<185&&b.y-a.y>=1.3){
-      ctx.globalAlpha=.72;
-      for(const halves of [[-1,0],[0,1]])tile(ctx,asphalt,point(a,halves[0]),point(a,halves[1]),point(b,halves[1]),point(b,halves[0]));
-      if(farD<115)for(const halves of [[-3.1,-1.12],[1.12,3.1]])tile(ctx,earth,point(a,halves[0]),point(a,halves[1]),point(b,halves[1]),point(b,halves[0]));
-      ctx.globalAlpha=1;
+    roadStrip(ctx,a,b,-1.075,-1,shade(p.curb[stripe?1:0]));
+    roadStrip(ctx,a,b,1,1.075,shade(p.curb[stripe?1:0]));
+    roadStrip(ctx,a,b,-1,1,shade(p.road[i%3===0?1:0]));
+    // Soft fade toward the horizon avoids a noticeable texture pop at the
+    // distance cutoff. Draw the entire road with one repeating texture fill.
+    if(farD<185&&b.y-a.y>=1){
+      texturedStrip(ctx,asphalt,matrix,a,b,-1,1,2,.72*Math.min(1,(185-farD)/35));
+      if(farD<115){
+        const alpha=.72*Math.min(1,(115-farD)/30);
+        texturedStrip(ctx,earth,matrix,a,b,-3.1,-1.12,1,alpha);
+        texturedStrip(ctx,earth,matrix,a,b,1.12,3.1,1,alpha);
+      }
     }
-    if(i%4<2)for(const lane of [-1/3,1/3])strip(a,b,lane-.009,lane+.009,shade(p.lane));
-    if(track==='space'&&i%2===0){strip(a,b,-1.12,-1.085,shade('#6192b0'));strip(a,b,1.085,1.12,shade('#6192b0'));}
-    if(wrap(z,LOOP)<=seg)for(let n=0;n<12;n++)strip(a,b,-1+n/6,-1+(n+1)/6,shade(n%2?'#e9e3cc':'#252b2a'));
+    if(i%4<2)for(const lane of [-1/3,1/3])roadStrip(ctx,a,b,lane-.009,lane+.009,shade(p.lane));
+    if(track==='space'&&i%2===0){roadStrip(ctx,a,b,-1.12,-1.085,shade('#6192b0'));roadStrip(ctx,a,b,1.085,1.12,shade('#6192b0'));}
+    if(wrap(z,LOOP)<=seg)for(let n=0;n<12;n++)roadStrip(ctx,a,b,-1+n/6,-1+(n+1)/6,shade(n%2?'#e9e3cc':'#252b2a'));
+    a=b;
   }
 }
 export function roadside(ctx,track,x,y,size,distance=0,variant=0){

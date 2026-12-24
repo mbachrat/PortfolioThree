@@ -31,17 +31,17 @@ const cars=[
 function draw(ctx,s){
   // Keep a fixed low-res width, but adapt the camera to the screen aspect
   // without stretching the sprites or cropping the driving lanes.
-  const H=ctx.canvas.height,HORIZON=Math.round(H*(H>W ? .31 : .337));
+  const scale=ctx.canvas.width/W,H=ctx.canvas.height/scale,HORIZON=Math.round(H*(H>W ? .31 : .337));
   const playerY=Math.round(H*(H>W ? .84 : .904)),playerSize=H>W?104:79;
-  ctx.clearRect(0,0,W,H);
+  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,W,H);
   ctx.save();
   if(Math.abs(s.bank)>.001){ctx.translate(W/2,H/2);ctx.rotate(s.bank);ctx.scale(1.05,1.05);ctx.translate(-W/2,-H/2);}
-  const palette=tracks[s.track],bend=palette.bend;
+  const palette=tracks[s.track],bend=palette.bend,origin=bend(s.distance);
   drawSky(ctx,s.track,s,W,HORIZON);
   const project=(d)=>{
     const k=clamp(39/(d+20),.018,1.8);
     const y=HORIZON+(H-HORIZON)/1.77*k;
-    const center=W/2+(bend(s.distance+d)-bend(s.distance)-s.lateral*ROAD_HALF)*k*173/ROAD_HALF;
+    const center=W/2+(bend(s.distance+d)-origin-s.lateral*ROAD_HALF)*k*173/ROAD_HALF;
     return {y,center,half:173*k,k};
   };
   drawRoad(ctx,s.track,s.distance,project,W,H,HORIZON);
@@ -82,14 +82,20 @@ function MapPreview({track}){
   return <canvas className="race-map-preview" width={W} height={H} ref={ref} aria-hidden="true"/>;
 }
 function ArcadeRace({onExit}){
-  const canvas=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  const canvas=useRef(null),joystick=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
   const [worldRecords,setWorldRecords]=useState({}),[onlineStatus,setOnlineStatus]=useState('loading'),[newWorldRecord,setNewWorldRecord]=useState(false);
-  const [stick,setStick]=useState(0),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
+  const [countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
+  const updateStick=useCallback(value=>{
+    if(joystick.current){
+      joystick.current.style.setProperty('--stick-offset',value*68+'%');
+      joystick.current.setAttribute('aria-valuenow',String(Math.round(value*100)));
+    }
+  },[]);
   const resetKeys=useCallback(()=>{input.current.left=false;input.current.right=false;input.current.brake=false;},[]);
-  const resetInput=useCallback(()=>{pointer.current=null;input.current={left:false,right:false,brake:false,analog:0};setStick(0);},[]);
+  const resetInput=useCallback(()=>{pointer.current=null;input.current={left:false,right:false,brake:false,analog:0};updateStick(0);},[updateStick]);
   const stageTo=useCallback(x=>{
     // Keep the same captured touch across the starting countdown.
     if(!(mode.current==='countdown'&&x==='running'))resetInput();
@@ -129,7 +135,7 @@ function ArcadeRace({onExit}){
     const rect=e.currentTarget.getBoundingClientRect();
     const raw=clamp((e.clientX-rect.left-rect.width/2)/(rect.width*.32),-1,1);
     const steer=Math.abs(raw)<.10?0:Math.sign(raw)*(Math.abs(raw)-.10)/.90;
-    input.current.analog=steer;setStick(raw);
+    input.current.analog=steer;updateStick(raw);
   }
   function startStick(e){
     if(pointer.current!==null||!['running','countdown'].includes(mode.current))return;
@@ -137,7 +143,7 @@ function ArcadeRace({onExit}){
   }
   function releaseStick(e){
     if(pointer.current!==e.pointerId)return;
-    pointer.current=null;input.current.analog=0;setStick(0);
+    pointer.current=null;input.current.analog=0;updateStick(0);
   }
   useEffect(()=>{
     const ctx=canvas.current.getContext('2d',{alpha:false});
@@ -151,8 +157,11 @@ function ArcadeRace({onExit}){
       if(!el)return;
       const rect=el.getBoundingClientRect();
       if(rect.width>0&&rect.height>0){
-        const height=Math.round(clamp(W*rect.height/rect.width,165,1250));
-        if(el.height!==height){el.height=height;ctx.imageSmoothingEnabled=false;}
+        // Portrait fullscreen was drawing more than 500k pixels per frame
+        // on a phone. Reduce the internal target, not the field of view.
+        const width=rect.height>rect.width?360:W;
+        const height=Math.round(clamp(W*rect.height/rect.width,165,1250)*width/W);
+        if(el.width!==width||el.height!==height){el.width=width;el.height=height;ctx.imageSmoothingEnabled=false;}
       }
       drawCurrent();
     };
@@ -233,7 +242,7 @@ function ArcadeRace({onExit}){
           lastHud=now;
         }
       }
-      draw(ctx,s);
+      if(mode.current==='running'||mode.current==='finished')draw(ctx,s);
       if(mode.current==='running'||mode.current==='countdown')frame=requestAnimationFrame(loop);
     }
     if(stage==='running'||stage==='countdown')frame=requestAnimationFrame(loop);
@@ -255,7 +264,7 @@ function ArcadeRace({onExit}){
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         {!menu&&<div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>}
         {!menu&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
-        {(stage==='running'||stage==='countdown')&&<div className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={Math.round(stick*100)} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + '+(stick*68)+'%),-50%)'}} aria-hidden="true"/></div>}
+        {(stage==='running'||stage==='countdown')&&<div ref={joystick} className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={0} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + var(--stick-offset, 0%)),-50%)'}} aria-hidden="true"/></div>}
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
         {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
           <p>QUESTION BOX · SLOW MOTION</p>
