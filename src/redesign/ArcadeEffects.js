@@ -13,24 +13,15 @@ export function rivalsDistance(car,t){
   const acceleration=75,ramp=car.speed/acceleration;
   return car.offset+(t<ramp ? .5*acceleration*t*t : car.speed*t-.5*car.speed*ramp);
 }
-const signStyles={
-  overlook:{border:'#e5e5c4',face:'#38654c',shade:'#244b40',post:'#7f8a81',text:'#f3efcd'},
-  desert:{border:'#f6d6a0',face:'#a65e35',shade:'#783c2c',post:'#89774e',text:'#fff1c6'},
-  space:{border:'#9ae6f0',face:'#483c86',shade:'#25294f',post:'#738bac',text:'#e2faff'},
-};
-export function questionSign(ctx,track,x,y,size){
+export function questionBox(ctx,x,y,size){
   if(size<3)return;
-  const c=signStyles[track];
-  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(size/32,size/32);
-  // Signboard mounted in the lane; collision triggers the question.
-  ctx.fillStyle='#161e2580';ctx.fillRect(-10,0,20,2);
-  ctx.fillStyle=c.post;ctx.fillRect(-2,-17,4,18);ctx.fillStyle=c.shade;ctx.fillRect(1,-17,2,18);
-  ctx.fillStyle=c.shade;ctx.fillRect(-18,-43,36,27);
-  ctx.fillStyle=c.border;ctx.fillRect(-17,-42,34,25);
-  ctx.fillStyle=c.face;ctx.fillRect(-15,-40,30,21);
-  // Large pixel question mark with a separate dot.
-  ctx.fillStyle=c.text;ctx.fillRect(-5,-37,10,3);ctx.fillRect(3,-34,4,5);ctx.fillRect(-2,-30,7,3);ctx.fillRect(-2,-27,3,3);ctx.fillRect(-2,-22,3,2);
-  if(track==='space'){ctx.fillStyle='#77e9f066';ctx.fillRect(-19,-44,38,1);ctx.fillRect(-19,-16,38,1);}
+  ctx.save();ctx.translate(Math.round(x),Math.round(y-size*.15));ctx.scale(size/24,size/24);
+  ctx.fillStyle='#302a23';ctx.fillRect(-14,-26,28,28);
+  ctx.fillStyle='#a86a2f';ctx.fillRect(-12,-24,24,24);
+  ctx.fillStyle='#e3bb56';ctx.fillRect(-10,-22,20,20);
+  ctx.fillStyle='#f7e7a2';ctx.fillRect(-8,-20,16,2);ctx.fillRect(-8,-20,2,16);
+  // Classic pixel question mark with a detached dot.
+  ctx.fillStyle='#523e26';ctx.fillRect(-4,-19,8,3);ctx.fillRect(3,-16,3,5);ctx.fillRect(-2,-12,6,3);ctx.fillRect(-2,-9,3,2);ctx.fillRect(-2,-5,3,3);
   ctx.restore();
 }
 export function updateDrivingEffects(s,dt,braking,reduced){

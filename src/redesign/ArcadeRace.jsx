@@ -2,7 +2,7 @@ import React, {useCallback,useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
 import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
 import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
-import {readBestTimes,saveBestTimes,rivalsDistance,questionSign,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
+import {readBestTimes,saveBestTimes,rivalsDistance,questionBox,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
 
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -18,14 +18,14 @@ const questions=[
   {text:'Which technology is listed on his About page?',choices:['Virtual reality','AI'],correct:1},
 ];
 // Two pickups per lap, alternating sides. The first sits on a gentler bend.
-const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.45,.42,.42,-.42,-.42,.42][i],index:i}));
-const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i===0?{...b,lane:.15}:b)};
-const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:0,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set(),countdown:3,go:0,bank:0,smoke:[],smokeCarry:0,smokeSerial:0});
+const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.10,.42,.42,-.42,-.42,.42][i],index:i}));
+const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i===0?{...b,lane:.50}:b)};
+const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:.35,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set(),countdown:3,go:0,bank:0,smoke:[],smokeCarry:0,smokeSerial:0});
 const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0,go:false});
 const cars=[
-  {offset:15,speed:148,lane:-.53,model:'coupe'},
-  {offset:25,speed:163,lane:.53,model:'sports'},
-  {offset:37,speed:177,lane:.03,model:'hatch'},
+  {offset:7,speed:148,lane:-.35,model:'coupe'},
+  {offset:23,speed:163,lane:.35,model:'sports'},
+  {offset:23,speed:177,lane:-.35,model:'hatch'},
 ];
 function draw(ctx,s){
   ctx.clearRect(0,0,W,H);
@@ -54,7 +54,7 @@ function draw(ctx,s){
   });
   trackPickups[s.track].forEach(b=>{
     const d=b.z-s.distance;
-    if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionSign(ctx,s.track,p.center+b.lane*p.half,p.y,38*p.k)});}
+    if(!s.collected.has(b.index)&&d>0&&d<340){const p=project(d);objects.push({d,fn:()=>questionBox(ctx,p.center+b.lane*p.half,p.y,30*p.k)});}
   });
   objects.sort((a,b)=>b.d-a.d).forEach(o=>o.fn());
   ctx.restore();
@@ -184,8 +184,8 @@ function ArcadeRace({onExit}){
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
         <div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
-        {stage==='running'&&activeQuestion&&<div className={'race-overlay race-quiz-overlay quiz-'+trackId}><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
-          <p>QUESTION SIGN · SLOW MOTION</p>
+        {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
+          <p>QUESTION BOX · SLOW MOTION</p>
           <h2>{activeQuestion.text}</h2>
           <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
           <span>Correct answer = 2s boost</span>
@@ -197,14 +197,14 @@ function ArcadeRace({onExit}){
         {stage!=='running'&&stage!=='countdown'&&<div className="race-overlay"><div className="race-overlay-panel">
           <p>{stage==='finished'?(newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'):stage==='paused'?'RACE PAUSED':'3-LAP ARCADE RACE'}</p>
           <h2>{stage==='finished'?place+' Place':stage==='paused'?'Paused':'Ready?'}</h2>
-          <span>{stage==='finished'?'Time: '+time+' seconds · Best: '+(bestTimes[trackId]?.toFixed(1)||time)+'s':stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and drive through ? signs for boosts.'}</span>
+          <span>{stage==='finished'?'Time: '+time+' seconds · Best: '+(bestTimes[trackId]?.toFixed(1)||time)+'s':stage==='paused'?'Take a breather.':'Steer through the bends, pass rivals and collect ? boxes for boosts.'}</span>
           <button onClick={stage==='paused'?togglePause:start}>{stage==='finished'?'Race again':stage==='paused'?'Resume':'Start race'}</button>
         </div></div>}
       </div>
       <div className="race-control-bar">
         <div className="race-steering"><button aria-label="Steer left" className={pressed.left?'held':''} {...touch('left')}>◀</button><button aria-label="Steer right" className={pressed.right?'held':''} {...touch('right')}>▶</button></div>
         <div className="race-key-help">← → STEER<br/>↓ BRAKE · AUTO THROTTLE</div>
-        <div className="race-actions"><button aria-label="Brake" className={pressed.brake?'held':''} {...touch('brake')}>BRAKE</button><button onClick={togglePause} disabled={!['running','paused','countdown'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
+        <div className="race-actions"><button onClick={togglePause} disabled={!['running','paused','countdown'].includes(stage)} aria-label={stage==='paused'?'Resume race':'Pause race'}>{<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg>}</button></div>
       </div>
     </section>
   </main>;
