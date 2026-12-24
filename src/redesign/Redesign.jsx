@@ -8,6 +8,7 @@ import webTwo from '../assets/images/webTwo-preview.webp';
 import webThree from '../assets/images/webThree-preview.webp';
 import garage from '../assets/images/GarageBackground.webp';
 import './Redesign.css';
+import SilkBackdrop from './SilkBackdrop';
 
 const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
@@ -21,50 +22,6 @@ const archives = [
   { name: 'Website 3.0', date: 'October 2022', image: webThree, url: '/archive/2022' },
 ];
 
-function Ripples({ paused }) {
-  const canvas = useRef(null);
-  useEffect(() => {
-    if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const el = canvas.current;
-    const ctx = el.getContext('2d');
-    if (!ctx) return;
-    let width, height, frame, last = 0;
-    const rings = [];
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = el.clientWidth; height = el.clientHeight;
-      el.width = width * dpr; el.height = height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    const move = e => {
-      if (performance.now() - last < 56) return;
-      last = performance.now();
-      rings.push({ x: e.clientX, y: e.clientY, start: last });
-      if (rings.length > 28) rings.shift();
-      if (!frame) frame = requestAnimationFrame(draw);
-    };
-    function draw(now) {
-      ctx.clearRect(0, 0, width, height);
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const r = rings[i], t = (now-r.start)/1550;
-        if (t >= 1) { rings.splice(i,1); continue; }
-        const radius = 8 + t * 125;
-        const alpha = (1-t)*(1-t);
-        for (let j=0;j<2;j++) {
-          ctx.beginPath();ctx.arc(r.x,r.y,radius + j*7,0,Math.PI*2);
-          ctx.strokeStyle = j ? 'rgba(0,0,0,' + (0.13*alpha) + ')' : 'rgba(255,255,255,' + (0.052*alpha) + ')';
-          ctx.lineWidth=1.8;ctx.stroke();
-        }
-      }
-      frame = rings.length ? requestAnimationFrame(draw) : null;
-    }
-    resize();
-    window.addEventListener('resize',resize);
-    window.addEventListener('pointermove',move,{passive:true});
-    return () => { window.removeEventListener('resize',resize);window.removeEventListener('pointermove',move);cancelAnimationFrame(frame);ctx.clearRect(0,0,width,height); };
-  }, [paused]);
-  return <canvas ref={canvas} className="ripple-canvas" aria-hidden="true" />;
-}
-
 function Splash() {
   const navigate = useNavigate();
   const [entering, setEntering] = useState(false);
@@ -77,7 +34,7 @@ function Splash() {
     timer.current = setTimeout(() => navigate('/about', { state: { fromSplash: true } }), 1050);
   };
   return <main className={'splash' + (entering ? ' entering' : '')}>
-    <Ripples paused={entering}/>
+    <SilkBackdrop paused={entering}/>
     <button className="wordmark" onClick={enter} aria-label="Enter Matthew Bachraty's portfolio">
       {/* Replace this placeholder with Matthew's custom SVG when ready. */}
       <span className="wordmark-text">Matthew Bachraty</span><sup className="trademark">TM</sup>
