@@ -1,0 +1,32 @@
+.arcade-race{min-height:100vh;min-height:100svh;background:#0c1011;color:#eae8df;font-family:'Courier Prime','Courier New',monospace;box-sizing:border-box;padding:22px 5vw 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:25px}
+.arcade-race *{box-sizing:border-box}
+.arcade-race button{font:inherit;cursor:pointer}
+.race-header{width:min(100%,850px);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;letter-spacing:.04em;color:#a2aaa4}
+.race-back,.race-footer button{border:0;background:none;color:inherit;padding:10px 0;text-transform:uppercase;min-height:44px}
+.race-back:hover,.race-footer button:hover{color:#fff}
+.race-console{width:min(100%,850px);background:#171c1c;border:1px solid #59615b;padding:clamp(13px,2.3vw,24px);box-shadow:0 16px 40px #0008}
+.race-title{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:16px;text-transform:uppercase}
+.race-title p{font-size:10px;letter-spacing:.15em;color:#a0aea5;margin:0 0 4px}
+.race-title h1{font-family:Arial,sans-serif;font-size:clamp(20px,4vw,34px);font-weight:800;letter-spacing:-.03em;margin:0;line-height:1}
+.race-title>span{font-size:10px;color:#a0aea5;white-space:nowrap}
+.race-screen{position:relative;background:#0c1011;border:3px solid #363e3b;overflow:hidden;aspect-ratio:480/270}
+.race-screen canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.race-hud{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:clamp(5px,1.5vw,14px);gap:5px;color:#f4edcf;background:linear-gradient(#121b20d9,#121b2000);text-shadow:2px 2px #263433;font-size:clamp(10px,2vw,19px);pointer-events:none}
+.race-hud small{font-size:.65em;vertical-align:baseline}
+.race-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#101b1d90}
+.race-overlay-panel{display:flex;flex-direction:column;gap:7px;text-align:center;align-items:center;max-width:82%;padding:clamp(10px,2vw,20px);background:#111b20e8;border:1px solid #abb5a6;box-shadow:4px 4px #0009}
+.race-overlay-panel p{margin:0;color:#9fb6ab;font-size:clamp(9px,1.5vw,13px);letter-spacing:.1em}
+.race-overlay-panel h2{font-size:clamp(23px,5vw,43px);margin:0;text-transform:uppercase;line-height:1}
+.race-overlay-panel span{font-size:clamp(10px,1.55vw,14px);line-height:1.1}
+.race-overlay-panel button{border:0;border-bottom:3px solid #6b8979;background:#eae8df;color:#17201e;padding:8px 16px;text-transform:uppercase;font-weight:bold;min-height:38px}
+.race-control-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:15px 0;user-select:none;touch-action:none}
+.race-steering,.race-actions{display:flex;gap:8px}
+.race-control-bar button{background:#232b29;border:1px solid #727e76;box-shadow:0 3px #080c0b;color:#eae8df;min-height:48px;min-width:48px;padding:10px 14px;touch-action:none;user-select:none;font-weight:700}
+.race-control-bar button.held,.race-control-bar button:active{background:#eae8df;color:#18201d;box-shadow:none;transform:translateY(2px)}
+.race-control-bar button:disabled{opacity:.35;cursor:default}
+.race-key-help{text-align:center;color:#a0aea5;font-size:11px;line-height:1.4}
+.race-footer{border-top:1px solid #47504a;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;color:#93a199}
+@media(max-width:600px){.arcade-race{padding:14px 4vw 30px;justify-content:flex-start;gap:14px}.race-header{font-size:10px}.race-title{align-items:start;flex-direction:column;gap:6px}.race-console{padding:10px}.race-control-bar button{padding:12px;min-height:58px;min-width:55px}.race-key-help{display:none}.race-footer{font-size:9px}.race-screen{border-width:2px}.race-overlay-panel{gap:5px}.race-overlay-panel button{min-height:34px;padding:6px 14px;font-size:12px}}
+@media(max-height:500px) and (orientation:landscape){.arcade-race{padding:8px 5vw;gap:4px;justify-content:flex-start}.race-header{max-width:540px}.race-console{max-width:540px;padding:7px}.race-title{margin-bottom:6px}.race-title p,.race-title>span,.race-footer{display:none}.race-title h1{font-size:18px}.race-screen{max-height:65vh}.race-control-bar{padding:5px 0}.race-control-bar button{min-height:38px;padding:6px 12px}.race-back{min-height:32px;padding:3px 0}}
+
+@media(max-width:600px) and (orientation:portrait){.arcade-race{justify-content:center}.race-header{position:relative}.race-screen{width:100%}}

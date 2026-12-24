@@ -12,7 +12,10 @@ import portfolioLogo from '../assets/images/PortfolioLogo.svg';
 import './Redesign.css';
 import PixelTrailBackdrop from './PixelTrailBackdrop';
 import ArchiveFolder from './ArchiveFolder';
+import placeholderCar from '../assets/images/PlaceholderCar.svg';
 import clickSound from '../assets/sounds/click.mp3';
+
+const ArcadeRace = React.lazy(() => import('./ArcadeRace'));
 
 let clickAudio;
 function playProjectClick() {
@@ -30,6 +33,7 @@ const projects = [
   { name: 'Other Sunday', type: 'Email list / Web app', year: '2023', description: 'An email list for a creative clothing and events brand.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL', image: otherSunday, url: 'https://osweb-sigma.vercel.app/', overview: 'https://osweb-sigma.vercel.app/' },
   { name: 'The Hungry Goat Pizza', type: 'Online store', year: '2023', description: 'An online reservation experience for a local pizza business.', stack: 'Next.js · TypeScript · Tailwind · PostgreSQL · Firebase', image: hungryGoat, url: 'https://www.thehungrygoatpizza.com/', overview: 'https://dribbble.com/shots/22361602-THE-GOAT-PIZZA' },
   { name: 'SMS Loops', type: 'Web app', year: '2023', description: 'An application that helps companies create referral campaigns using text messages.', stack: 'React · TypeScript · Tailwind · Node.js · Gatsby · PostgreSQL', image: smsLoops, url: 'https://smsloops.com/', overview: 'https://fern-plough-8c1.notion.site/SMS-LOOPS-OVERVIEW-6cb7f40519e84beaad1165bc7eea1635' },
+  { name: 'Concept GT', car: true, description: 'A little detour from the usual projects. Take the concept racer out for a spin.', image: placeholderCar, stats: [['Top speed', '200 km/h'], ['Drive', 'RWD'], ['Class', 'Arcade GT']] },
 ];
 
 const archives = [
@@ -96,6 +100,7 @@ function Archives() {
 }
 function Projects() {
   const [selected, setSelected] = useState(0);
+  const [racing, setRacing] = useState(false);
   const change = useCallback(delta => {
     playProjectClick();
     setSelected(i => (i + delta + projects.length) % projects.length);
@@ -108,30 +113,32 @@ function Projects() {
   };
   useEffect(() => () => stopProjectClick(), []);
   useEffect(() => {
+    if (racing) return;
     const handler = e => {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); change(e.key === 'ArrowRight' ? 1 : -1); }
     };
     window.addEventListener('keydown',handler);
     return () => window.removeEventListener('keydown',handler);
-  }, [change]);
+  }, [change, racing]);
   const active = projects[selected];
+  if (racing) return <React.Suspense fallback={<div className="race-loading">Loading race…</div>}><ArcadeRace onExit={() => {setRacing(false);window.scrollTo(0,0);}}/></React.Suspense>;
   return <main className="garage" style={{'--garage-image': 'url(' + garage + ')'}}>
     <Navigation dark/>
     <header className="garage-header"><h1>Select project</h1><span className="counter">{String(selected+1).padStart(2,'0')} / {String(projects.length).padStart(2,'0')}</span></header>
     <section className="showroom" aria-label="Project carousel">
       {projects.map((p,i) => {
         const delta = (i-selected+projects.length)%projects.length;
-        const position = delta === 0 ? 'active' : delta === 1 ? 'next' : 'previous';
-        return <button key={p.name} type="button" aria-label={position==='active' ? 'Selected project: '+p.name : 'Select '+p.name} onClick={() => selectProject(i)} className={'project-card '+position} aria-current={position==='active' ? 'true' : undefined}>
-          <div className="browser-window"><div className="browser-bar"><i/><i/><i/></div><img src={p.image} alt={p.name+' website preview'}/></div>
+        const position = delta === 0 ? 'active' : delta === 1 ? 'next' : delta === projects.length - 1 ? 'previous' : 'hidden';
+        return <button key={p.name} type="button" aria-label={position==='active' ? 'Selected project: '+p.name : 'Select '+p.name} onClick={() => selectProject(i)} className={'project-card '+position+(p.car?' car-card':'')} tabIndex={position==='hidden'?-1:0} aria-hidden={position==='hidden'?true:undefined} aria-current={position==='active' ? 'true' : undefined}>
+          {p.car ? <img className="showroom-car" src={p.image} alt="Placeholder concept GT car"/> : <div className="browser-window"><div className="browser-bar"><i/><i/><i/></div><img src={p.image} alt={p.name+' website preview'}/></div>}
         </button>;
       })}
       <button className="carousel-arrow arrow-prev" aria-label="Previous project" onClick={() => change(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
       <button className="carousel-arrow arrow-next" aria-label="Next project" onClick={() => change(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </section>
     <section className="project-details" aria-live="polite" key={active.name}>
-      <div className="project-description"><h2>{active.name}</h2><p>{active.description}</p><div className="project-links"><a href={active.url} target="_blank" rel="noreferrer">View project ↗</a>{active.overview !== active.url && <a href={active.overview} target="_blank" rel="noreferrer">Overview ↗</a>}</div></div>
-      <dl className="project-stats"><div><dt>Type</dt><dd>{active.type}</dd></div><div><dt>Year</dt><dd>{active.year}</dd></div><div><dt>Stack</dt><dd>{active.stack}</dd></div></dl>
+      <div className="project-description"><h2>{active.name}</h2><p>{active.description}</p><div className="project-links">{active.car ? <button className="race-launch" onClick={() => {stopProjectClick();setRacing(true);}}>Race ↗</button> : <><a href={active.url} target="_blank" rel="noreferrer">View project ↗</a>{active.overview !== active.url && <a href={active.overview} target="_blank" rel="noreferrer">Overview ↗</a>}</>}</div></div>
+      <dl className="project-stats">{(active.stats || [['Type',active.type],['Year',active.year],['Stack',active.stack]]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </section>
   </main>;
 }

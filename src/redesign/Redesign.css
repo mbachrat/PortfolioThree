@@ -118,3 +118,13 @@
 .about-socials a{color:inherit;text-decoration:none;outline-offset:5px}
 .about-socials a:hover,.about-socials a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .about-paper.entered .about-socials{animation:details-in .45s .1s both}
+
+/* A car occupies the same rotating showroom slot without a browser frame. */
+.garage .project-card.hidden{z-index:0;opacity:0;pointer-events:none;transform:translate(-50%,-49%) scale(.38);visibility:hidden}
+.garage .project-card.car-card{border:0;background:transparent;box-shadow:none;padding:0;display:grid;place-items:center}
+.garage .car-card:after{display:none}
+.showroom-car{display:block;width:115%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 24px 18px #0009)}
+.garage .car-card.active{transform:translate(-50%,-49%);filter:none}
+.garage .race-launch{font:clamp(13px,1.15vw,17px) 'Courier Prime','Courier New',monospace;background:var(--paper);color:#131817;border:0;border-radius:0;padding:10px 20px;text-transform:uppercase;cursor:pointer;min-height:44px}
+.garage .race-launch:hover,.garage .race-launch:focus-visible{background:#fff}
+.race-loading{height:100svh;background:#0c1011;color:#eae8df;display:grid;place-items:center;font:18px 'Courier Prime',monospace}
