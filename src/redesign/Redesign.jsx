@@ -75,27 +75,16 @@ function Navigation({ dark = false }) {
     <NavLink to="/about">About</NavLink><NavLink to="/projects" onClick={enterProjects}>Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
   </nav>;
 }
-const listeningNow = [
-  { title: 'Music All Over Her Body', artist: 'Finn Askew', url: 'https://ditto.fm/musicalloverherbody' },
-  { title: 'Just Good Friends', artist: 'Michael Jackson', url: 'https://music.apple.com/us/song/559334755' },
-  { title: 'Eleanor Rigby', artist: 'The Beatles', url: 'https://music.apple.com/us/song/1441164806' },
+const socialLinks = [
+  { label: 'Instagram', url: 'https://www.instagram.com/matthewbachraty/' },
+  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/mbachraty/' },
+  { label: 'Spotify', url: 'https://open.spotify.com/playlist/37i9dQZF1FbHkvaAl4UBJV?si=256c3741cfb14893' },
 ];
 
-function ListeningNow() {
-  return <section className="listening-now" aria-labelledby="listening-heading">
-    <h2 id="listening-heading">Listening to now:</h2>
-    <ol className="listening-tracks">
-      {listeningNow.map((track, i) => (
-        <li key={track.title}>
-          <a href={track.url} target="_blank" rel="noopener noreferrer" aria-label={`Listen to ${track.title} by ${track.artist} (opens listening service)`}>
-            <span className="track-number" aria-hidden="true">{String(i + 1).padStart(2, '0')}.</span>
-            <span className="track-info"><span className="track-title">{track.title}</span><span className="track-artist">{track.artist}</span></span>
-            <span className="track-link-arrow" aria-hidden="true">↗</span>
-          </a>
-        </li>
-      ))}
-    </ol>
-  </section>;
+function AboutSocials() {
+  return <nav className="about-socials" aria-label="Social profiles">
+    {socialLinks.map(({ label, url }) => <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}
+  </nav>;
 }
 
 function About() {
@@ -104,11 +93,12 @@ function About() {
     <span className="script-page-number">01.</span>
     <article className="screenplay">
       <p>My name is Matthew Bachraty.<br/>I'm a mechanical engineer with an interest in design.</p>
+      <p>Employed:<br/>Technical manager @ EllisDon</p>
       <p>Currently building:<br/>Other Sunday</p>
       <p>Interests:<br/>Skiing, cool tech, AI.</p>
     </article>
-    <ListeningNow/>
     <span className="script-year">2026</span>
+    <AboutSocials/>
   </main>;
 }
 function Archives() {
