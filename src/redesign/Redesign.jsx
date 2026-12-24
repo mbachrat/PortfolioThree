@@ -87,6 +87,7 @@ function Splash() {
 }
 function Navigation({ dark = false }) {
   return <nav className={'portfolio-nav' + (dark ? ' dark' : '')} aria-label="Portfolio navigation">
+    <Link className="home-mark" to="/" aria-label="Return to homepage" title="Home">MB</Link>
     <NavLink to="/about">About</NavLink><NavLink to="/projects">Projects</NavLink><NavLink to="/pre-ai">Pre-AI</NavLink>
   </nav>;
 }
