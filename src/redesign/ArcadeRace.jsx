@@ -1,5 +1,6 @@
 import React, {useCallback,useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
+import ArcadeVictory from './ArcadeVictory';
 import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
 import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
 import {readWorldRecords,submitWorldRecord,recordDate} from './ArcadeLeaderboard';
@@ -84,7 +85,7 @@ function MapPreview({track}){
 function ArcadeRace({onExit}){
   const canvas=useRef(null),joystick=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
-  const [trackId,setTrackId]=useState('overlook');
+  const [trackId,setTrackId]=useState('overlook'),[victoryOpen,setVictoryOpen]=useState(false);
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
   const [worldRecords,setWorldRecords]=useState({}),[onlineStatus,setOnlineStatus]=useState('loading'),[newWorldRecord,setNewWorldRecord]=useState(false);
   const [countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
@@ -101,8 +102,8 @@ function ArcadeRace({onExit}){
     if(!(mode.current==='countdown'&&x==='running'))resetInput();
     mode.current=x;setStage(x);
   },[resetInput]);
-  function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
-  function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
+  function start(){setVictoryOpen(false);state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
+  function chooseTrack(id){setVictoryOpen(false);state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
   const answer=useCallback((index)=>{
     const s=state.current;
     if(mode.current!=='running'||!s.quiz||s.quiz.remaining<=0)return;
@@ -123,6 +124,8 @@ function ArcadeRace({onExit}){
       const next={...bestRef.current,[s.track]:s.time};bestRef.current=next;
       saveBestTimes(next);setBestTimes(next);setNewRecord(true);
     }else setNewRecord(false);
+    // Only a genuine first place opens the winner's scene.
+    setVictoryOpen(!cars.some(c=>rivalsDistance(c,s.time)>s.distance));
     stageTo('finished');
     // Submit only actual completed races; local bests remain available offline.
     submitWorldRecord(s.track,s.time).then(({records,newRecord})=>{
@@ -281,7 +284,8 @@ function ArcadeRace({onExit}){
           <p>RACE PAUSED</p><h2>Paused</h2><span>Take a breather.</span>
           <button onClick={togglePause}>Resume</button><button className="race-garage-action" onClick={onExit}>Back to garage</button>
         </div></div>}
-        {menu&&<div className="race-menu-overlay"><section className="race-menu-panel" aria-label={stage==='finished'?'Race results and map selection':'Map selection'}>
+        {stage==='finished'&&victoryOpen&&<ArcadeVictory track={trackId} time={time} worldRecord={worldRecords[trackId]} onlineStatus={onlineStatus} newWorldRecord={newWorldRecord} onContinue={()=>setVictoryOpen(false)} onExit={onExit}/>}
+        {menu&&!victoryOpen&&<div className="race-menu-overlay"><section className="race-menu-panel" aria-label={stage==='finished'?'Race results and map selection':'Map selection'}>
           <div className="race-menu-heading"><div><p>MB / ARCADE · BMW M5</p><h1>{stage==='finished'?place+' Place':'Select circuit'}</h1></div><button className="race-menu-garage" onClick={onExit}>← Garage</button></div>
           {stage==='finished'?<div className="race-result-banner"><span>{newWorldRecord?'NEW WORLD RECORD':newRecord?'NEW PERSONAL BEST':'CHECKERED FLAG'}</span><strong>{time}s</strong><small>{tracks[trackId].name}</small></div>:<p className="race-menu-intro">CHOOSE YOUR TRACK · 3 LAPS</p>}
           <div className="race-menu-tracks" role="group" aria-label="Choose race map">
