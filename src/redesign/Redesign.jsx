@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import otherSunday from '../assets/images/OS-preview.webp';
 import smsLoops from '../assets/images/sms-preview.webp';
 import hungryGoat from '../assets/images/THGP-preview.webp';
@@ -72,9 +72,9 @@ function Splash() {
   useEffect(() => () => clearTimeout(timer.current), []);
   const enter = () => {
     if (entering) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { navigate('/menu'); return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { navigate('/about', { state: { fromSplash: true } }); return; }
     setEntering(true);
-    timer.current = setTimeout(() => navigate('/menu'), 1050);
+    timer.current = setTimeout(() => navigate('/about', { state: { fromSplash: true } }), 1050);
   };
   return <main className={'splash' + (entering ? ' entering' : '')}>
     <Ripples paused={entering}/>
@@ -92,7 +92,8 @@ function Navigation({ dark = false }) {
   </nav>;
 }
 function About() {
-  return <main className="paper about-paper"><Navigation/>
+  const { state } = useLocation();
+  return <main className={'paper about-paper' + (state?.fromSplash ? ' entered' : '')}><Navigation/>
     <span className="script-page-number">01.</span>
     <article className="screenplay">
       <p>My name is Matthew Bachraty.<br/>I'm a mechanical engineer with an interest in design.</p>
@@ -149,6 +150,6 @@ export default function Redesign() {
   if (location.pathname === '/about') return <About/>;
   if (location.pathname === '/projects') return <Projects/>;
   if (location.pathname === '/pre-ai' || location.pathname.toLowerCase() === '/webhistory') return <Archives/>;
-  if (location.pathname === '/menu') return <main className="paper menu-paper"><Navigation/></main>;
+  if (location.pathname === '/menu') return <Navigate to='/about' replace/>;
   return <Splash/>;
 }
