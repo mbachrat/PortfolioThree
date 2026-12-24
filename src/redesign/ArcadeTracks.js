@@ -1,85 +1,188 @@
-// Original low-resolution environments share the same lightweight racing engine.
+// Original low-poly, affine-textured environments for the lightweight 2D engine.
 const LOOP=1500, TAU=Math.PI*2;
 const wave=(distance,n,amplitude,phase=0)=>amplitude*Math.sin(distance*TAU*n/LOOP+phase);
+const wrap=(x,n)=>((x%n)+n)%n;
+const noise=n=>{let h=Math.imul(n^0x6d2b79f5,0x45d9f3b);h=Math.imul(h^(h>>>16),0x45d9f3b);return ((h^(h>>>16))>>>0)/4294967296;};
 export const tracks={
-  overlook:{name:'Overlook Circuit',label:'Overlook',terrain:'HIGHLANDS',bend:z=>wave(z,2,165)+wave(z,4,72,.7)+wave(z,1,55),ground:['#718d51','#69844b'],road:['#454d50','#42494b'],curb:['#e1dcc2','#a74344'],lane:'#d2cdaa'},
-  desert:{name:'Dune Circuit',label:'Desert',terrain:'DUNES',bend:z=>wave(z,1,220)+wave(z,3,106,.4)+wave(z,5,35),ground:['#bf8552','#b77947'],road:['#51413e','#4b3a38'],curb:['#eed49f','#ae5441'],lane:'#f5deae'},
-  space:{name:'Orbital Circuit',label:'Space',terrain:'ORBIT',bend:z=>wave(z,3,140,.15)+wave(z,6,45,.55)+wave(z,1,82),ground:['#302e4f','#28253f'],road:['#262c40','#23283d'],curb:['#a5e5fa','#7469da'],lane:'#8abbd0'},
+  overlook:{name:'Overlook Circuit',label:'Overlook',terrain:'HIGHLANDS',bend:z=>wave(z,2,165)+wave(z,4,72,.7)+wave(z,1,55),ground:['#717d4f','#606c46','#859263','#526444'],road:['#4c5252','#434849','#555a59'],curb:['#d8d3b4','#a35e49'],lane:'#e2d9b7',fog:'#8b9d99',gravel:'#303a32'},
+  desert:{name:'Dune Circuit',label:'Desert',terrain:'DUNES',bend:z=>wave(z,1,220)+wave(z,3,106,.4)+wave(z,5,35),ground:['#be8551','#a76c42','#d29e65','#98613f'],road:['#5c5047','#50443c','#6c5c4d'],curb:['#efcc90','#a7563e'],lane:'#f6d9a3',fog:'#d3a17c',gravel:'#754b31'},
+  space:{name:'Orbital Circuit',label:'Space',terrain:'ORBIT',bend:z=>wave(z,3,140,.15)+wave(z,6,45,.55)+wave(z,1,82),ground:['#35384e','#272a3b','#494d69','#222639'],road:['#363e51','#2b3243','#465267'],curb:['#a2e6ed','#7366c9'],lane:'#a2d9df',fog:'#424a75',gravel:'#161b2c'},
 };
-function polygon(ctx,color,points){
-  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fill();
+function poly(ctx,color,points){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(Math.round(points[0][0]),Math.round(points[0][1]));
+  for(let i=1;i<points.length;i++)ctx.lineTo(Math.round(points[i][0]),Math.round(points[i][1]));ctx.closePath();ctx.fill();
 }
-function pixelPlanet(ctx,x,y,r,a,b){
-  for(let dy=-r;dy<=r;dy+=2){
-    const half=Math.sqrt(Math.max(0,r*r-dy*dy));
-    ctx.fillStyle=dy%12<4?b:a;ctx.fillRect(Math.round(x-half),Math.round(y+dy),Math.round(half*2),2);
+const rgb=hex=>[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+const fogCache=new Map();
+function fog(color,fogColor,distance){
+  const level=Math.max(0,Math.min(8,Math.floor((distance-70)/43)));
+  if(!level)return color;
+  const key=color+fogColor+level;
+  if(!fogCache.has(key)){
+    const a=rgb(color),b=rgb(fogColor),t=level*.085;
+    fogCache.set(key,'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')+')');
   }
+  return fogCache.get(key);
+}
+function skyBands(ctx,w,h,colors){
+  for(let i=0;i<colors.length;i++){const y=Math.floor(i*h/colors.length);ctx.fillStyle=colors[i];ctx.fillRect(0,y,w,Math.ceil(h/colors.length)+1);}
+}
+function planet(ctx,x,y,r,colors){
+  // Polygonal sphere: shade a small grid of latitude/longitude facets.
+  const rows=6,cols=6,vertices=[];
+  for(let j=0;j<=rows;j++){
+    const v=-1+j*2/rows,half=Math.sqrt(Math.max(0,1-v*v));
+    vertices[j]=Array.from({length:cols+1},(_,i)=>[x+r*half*(-1+2*i/cols),y+r*v]);
+  }
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const light=(i+1)/cols*.65+j/rows*.35;
+    const color=colors[Math.min(colors.length-1,Math.floor(light*colors.length))];
+    poly(ctx,color,[vertices[j][i],vertices[j][i+1],vertices[j+1][i]]);
+    poly(ctx,colors[Math.min(colors.length-1,Math.floor((light+.08)*colors.length))],[vertices[j][i+1],vertices[j+1][i+1],vertices[j+1][i]]);
+  }
+}
+function peak(ctx,x,base,width,height,colors,seed,snow=false){
+  const top=[x+width*(.41+noise(seed)*.16),base-height];
+  const left=[x,base],right=[x+width,base],ridge=[x+width*.52,base-height*.35],foot=[x+width*.48,base];
+  poly(ctx,colors[0],[left,top,ridge,foot]);poly(ctx,colors[1],[top,right,foot,ridge]);
+  poly(ctx,colors[2],[left,[x+width*.19,base-height*.36],ridge,foot]);
+  poly(ctx,colors[3],[ridge,right,foot]);
+  if(snow){const cap=[top[0]+width*.12,top[1]+height*.28];poly(ctx,'#d9dfd6',[top,[top[0]-width*.16,top[1]+height*.26],cap]);poly(ctx,'#b2c3c4',[top,cap,[top[0]+width*.22,top[1]+height*.34]]);}
 }
 export function drawSky(ctx,track,s,w,horizon){
-  const shift=Math.round(tracks[track].bend(s.distance)*.1);
+  const shift=Math.round(tracks[track].bend(s.distance)*.14);
   if(track==='desert'){
-    ctx.fillStyle='#d78e70';ctx.fillRect(0,0,w,horizon);
-    ctx.fillStyle='#e7af80';ctx.fillRect(0,44,w,horizon-44);
-    pixelPlanet(ctx,370-shift*.12,31,25,'#f9d597','#ffdfa4');
-    // A distant layered mesa skyline and ochre dune silhouette.
-    for(let i=-1;i<5;i++){
-      const x=i*130-wrap(shift*.7,130),height=34+(i%2===0?10:0);
-      polygon(ctx,'#9a574b',[[x,horizon],[x+10,horizon-height+9],[x+30,horizon-height+9],[x+35,horizon-height],[x+85,horizon-height],[x+89,horizon-height+13],[x+110,horizon-height+13],[x+124,horizon]]);
-      polygon(ctx,'#ba7152',[[x+18,horizon],[x+35,horizon-22],[x+65,horizon-22],[x+70,horizon-12],[x+102,horizon-12],[x+110,horizon]]);
+    skyBands(ctx,w,horizon,['#b86d64','#c47f69','#d69675','#e4b486','#e6bf91']);
+    planet(ctx,374-shift*.08,27,22,['#ffe0a6','#f9d79d','#f4cf90','#e9bd7d']);
+    // Faceted canyon mesas with layered sandstone faces.
+    for(let i=-1;i<6;i++){
+      const x=i*114-wrap(shift*.55,114),height=34+noise(i+18)*22,l=x+15,r=x+101,t=horizon-height,mid=x+57;
+      const topL=[l+9,t],topR=[r-12,t+3],left=[x,horizon],right=[x+113,horizon];
+      poly(ctx,'#92594c',[left,[l,t+13],topL,topR,[r,t+19],right]);
+      poly(ctx,'#bc815d',[left,[l,t+13],topL,[mid,t+4],[mid-8,horizon]]);
+      poly(ctx,'#9b5d49',[[mid,t+4],topR,[r,t+19],right,[mid-8,horizon]]);
+      poly(ctx,'#d29970',[[l,t+13],[mid,t+4],topR,[r,t+19],[mid,t+15]]);
+      poly(ctx,'#a66b50',[[x+7,horizon-13],[mid-3,horizon-19],[x+107,horizon-9],right,left]);
     }
-    ctx.fillStyle='#cf955d';ctx.fillRect(0,horizon-8,w,8);
     return;
   }
   if(track==='space'){
-    ctx.fillStyle='#10152d';ctx.fillRect(0,0,w,horizon);
-    for(let i=0;i<78;i++){
-      const x=wrap(i*137+17-shift*.14,w),y=wrap(i*53+11,horizon-10),sz=i%13===0?2:1;
-      ctx.fillStyle=i%5===0?'#8fb4dd':i%3===0?'#a99dd9':'#e0e4f1';ctx.fillRect(Math.floor(x),y,sz,sz);
+    skyBands(ctx,w,horizon,['#101329','#151932','#242342','#343656']);
+    for(let i=0;i<76;i++){
+      const x=wrap(noise(i*23+13)*w-shift*.18,w),y=Math.floor(noise(i*79+8)*(horizon-8)),sz=i%13===0?2:1;
+      ctx.fillStyle=i%5===0?'#94b2d6':i%3===0?'#a59ad0':'#d7dcf1';ctx.fillRect(Math.floor(x),y,sz,sz);
     }
-    const px=360-shift*.13,py=34;
-    ctx.save();ctx.translate(px,py);ctx.rotate(-.18);ctx.strokeStyle='#7569ae';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,45,12,0,0,TAU);ctx.stroke();ctx.restore();
-    pixelPlanet(ctx,px,py,23,'#8777bb','#a093ca');
-    ctx.save();ctx.translate(px,py);ctx.rotate(-.18);ctx.strokeStyle='#b2a2dc';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,0,45,12,0,0,Math.PI);ctx.stroke();ctx.restore();
-    pixelPlanet(ctx,83+shift*.1,27,11,'#5a98bd','#83b4d2');
-    // Low, irregular lunar rock formations give the track a distinct horizon.
-    polygon(ctx,'#242541',[[0,horizon],[0,horizon-7],[28,horizon-16],[48,horizon-12],[72,horizon-20],[105,horizon-9],[151,horizon-13],[182,horizon-5],[229,horizon-10],[285,horizon-8],[329,horizon-17],[367,horizon-10],[415,horizon-18],[480,horizon-7],[480,horizon]]);
+    const px=350-shift*.12,py=36;
+    ctx.save();ctx.translate(px,py);ctx.rotate(-.24);ctx.strokeStyle='#7f73b7';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,0,58,15,0,0,TAU);ctx.stroke();ctx.restore();
+    planet(ctx,px,py,30,['#b6a8d7','#9385bc','#7566a1','#534a7b']);
+    ctx.save();ctx.translate(px,py);ctx.rotate(-.24);ctx.strokeStyle='#c8b6df';ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,0,58,15,0,0,Math.PI);ctx.stroke();ctx.restore();
+    planet(ctx,84+shift*.1,28,12,['#83b4d2','#5a98bd','#477da4','#3d6389']);
+    for(let i=-1;i<7;i++)peak(ctx,i*86-wrap(shift*.42,86),horizon,108,14+noise(i+77)*20,['#454965','#333953','#525777','#242940'],i+30);
     return;
   }
-  ctx.fillStyle='#849fbd';ctx.fillRect(0,0,w,horizon);
-  ctx.fillStyle='#bacaac';ctx.fillRect(0,75,w,18);
-  ctx.fillStyle='#e4d99c';ctx.fillRect(365,17,33,33);
-  for(let layer=0;layer<2;layer++){
-    ctx.fillStyle=layer?'#759882':'#687e99';
-    ctx.beginPath();ctx.moveTo(0,horizon);
-    for(let x=-24;x<=w+24;x+=16){
-      const v=x+shift*(layer+.5);
-      const y=(layer?75:59)-Math.abs(Math.sin(v*.018+layer)*Math.cos(v*.011))*(layer?17:29);
-      ctx.lineTo(x,Math.round(y/4)*4);
+  skyBands(ctx,w,horizon,['#7291ab','#839eae','#a0b7ba','#c5cfc1']);
+  // Layered alpine silhouettes, snow-capped triangle faces and valley haze.
+  for(let i=-1;i<6;i++)peak(ctx,i*115-wrap(shift*.22,115),horizon,147,44+noise(i+27)*24,['#899ead','#748a99','#a3b2b8','#657b8d'],i+19,true);
+  for(let i=-1;i<7;i++)peak(ctx,i*89-wrap(shift*.63,89),horizon,114,21+noise(i+10)*26,['#6f8a7f','#536b62','#8a9b83','#445c55'],i+2);
+}
+// Small deterministic diffuse textures, cached once per palette. The two
+// triangles of each tile use affine UV transforms like a late-90s console.
+const textures=new Map(), TEX=32;
+function getTexture(track,kind){
+  const key=track+kind;
+  if(textures.has(key))return textures.get(key);
+  const c=document.createElement('canvas');c.width=c.height=TEX;
+  const ctx=c.getContext('2d'),image=ctx.createImageData(TEX,TEX);
+  const base=rgb(kind==='road'?tracks[track].road[0]:tracks[track].ground[0]);
+  for(let y=0;y<TEX;y++)for(let x=0;x<TEX;x++){
+    const at=(y*TEX+x)*4,grain=(noise(x*70+y*307+track.length*101)*2-1)*(kind==='road'?14:23);
+    const patch=(noise(Math.floor(x/4)+Math.floor(y/3)*29)*2-1)*(kind==='road'?6:17);
+    const fleck=noise(x*127+y*53)>.94?-19:0,dither=(x+y)%2?2:-2;
+    for(let k=0;k<3;k++)image.data[at+k]=Math.max(0,Math.min(255,Math.round(base[k]+grain+patch+fleck+dither)));
+    image.data[at+3]=255;
+  }
+  ctx.putImageData(image,0,0);textures.set(key,c);return c;
+}
+function texTriangle(ctx,texture,a,b,c,reverse){
+  // Round projected vertices to the pixel grid; interpolate UVs affinely.
+  const A=a.map(Math.round),B=b.map(Math.round),C=c.map(Math.round);
+  const d=reverse?-TEX:TEX,ax=(B[0]-A[0])/d,ay=(B[1]-A[1])/d,bx=(C[0]-A[0])/d,by=(C[1]-A[1])/d;
+  ctx.save();ctx.beginPath();ctx.moveTo(...A);ctx.lineTo(...B);ctx.lineTo(...C);ctx.closePath();ctx.clip();
+  ctx.transform(ax,ay,bx,by,A[0]-(reverse?(ax+bx)*TEX:0),A[1]-(reverse?(ay+by)*TEX:0));
+  ctx.drawImage(texture,0,0);ctx.restore();
+}
+function tile(ctx,texture,a,b,c,d){
+  texTriangle(ctx,texture,a,b,d,false);texTriangle(ctx,texture,c,d,b,true);
+}
+// A projected strip mesh. Color and texture detail are attached to world-space
+// segments, producing an intentionally low-resolution affine texture feel.
+export function drawRoad(ctx,track,distance,project,w,h,horizon){
+  const p=tracks[track],seg=9,end=distance+640;
+  const asphalt=getTexture(track,'road'),earth=getTexture(track,'ground');
+  ctx.fillStyle=p.fog;ctx.fillRect(0,horizon,w,h-horizon);
+  const edge=(v,l)=>v.center+v.half*l;
+  const point=(v,l)=>[edge(v,l),v.y];
+  const strip=(a,b,l,r,color)=>poly(ctx,color,[point(a,l),point(a,r),point(b,r),point(b,l)]);
+  const far=project(640);poly(ctx,fog(p.road[0],p.fog,640),[[far.center,horizon],[edge(far,1),far.y],[edge(far,-1),far.y]]);
+  for(let z=Math.floor(end/seg)*seg;z>distance-seg;z-=seg){
+    const farD=Math.max(0,z-distance),nearD=Math.max(0,z-seg-distance);
+    if(farD<=nearD)continue;
+    const a=project(farD),b=project(nearD),i=Math.floor(z/seg),stripe=i%2===0;
+    if(Math.round(b.y)<=Math.round(a.y))continue;
+    const shade=(color)=>fog(color,p.fog,farD);
+    // Triangulate ground slabs next to the road instead of full-width stripes.
+    ctx.fillStyle=shade(p.ground[i%2]);ctx.fillRect(0,Math.round(a.y),w,Math.round(b.y)-Math.round(a.y));
+    for(const sign of [-1,1]){
+      const q=sign*1.08,r=sign*(2.8+noise(i)*.5);
+      poly(ctx,shade(p.ground[2]),[point(a,q),point(a,r),point(b,r)]);
+      poly(ctx,shade(p.ground[3]),[point(a,q),point(b,r),point(b,q)]);
     }
-    ctx.lineTo(w,horizon);ctx.closePath();ctx.fill();
+    strip(a,b,-1.075,-1,shade(p.curb[stripe?1:0]));
+    strip(a,b,1,1.075,shade(p.curb[stripe?1:0]));
+    strip(a,b,-1,1,shade(p.road[i%3===0?1:0]));
+    // Texture only nearby, visible polygons; distant polygons use vertex fog.
+    if(farD<185&&b.y-a.y>=1.3){
+      ctx.globalAlpha=.72;
+      for(const halves of [[-1,0],[0,1]])tile(ctx,asphalt,point(a,halves[0]),point(a,halves[1]),point(b,halves[1]),point(b,halves[0]));
+      if(farD<115)for(const halves of [[-3.1,-1.12],[1.12,3.1]])tile(ctx,earth,point(a,halves[0]),point(a,halves[1]),point(b,halves[1]),point(b,halves[0]));
+      ctx.globalAlpha=1;
+    }
+    if(i%4<2)for(const lane of [-1/3,1/3])strip(a,b,lane-.009,lane+.009,shade(p.lane));
+    if(track==='space'&&i%2===0){strip(a,b,-1.12,-1.085,shade('#6192b0'));strip(a,b,1.085,1.12,shade('#6192b0'));}
+    if(wrap(z,LOOP)<=seg)for(let n=0;n<12;n++)strip(a,b,-1+n/6,-1+(n+1)/6,shade(n%2?'#e9e3cc':'#252b2a'));
   }
 }
-const wrap=(x,n)=>((x%n)+n)%n;
-export function roadside(ctx,track,x,y,size){
+export function roadside(ctx,track,x,y,size,distance=0,variant=0){
   if(size<3)return;
-  x=Math.round(x);y=Math.round(y);size=Math.round(size);
+  const scale=size,shade=color=>fog(color,tracks[track].fog,distance);
+  const shape=(color,pts)=>poly(ctx,shade(color),pts.map(([dx,dy])=>[x+dx*scale,y+dy*scale]));
+  const shadow=()=>shape(track==='space'?'#151b2c':track==='desert'?'#875a3b':'#414f35',[[-.42,0],[.28,-.05],[.58,.1],[-.1,.16]]);
+  shadow();
   if(track==='desert'){
-    // Saguaro cactus, warm shadow, pale highlight.
-    ctx.fillStyle='#7b5737';ctx.fillRect(x-size*.27,y-2,size*.58,3);
-    ctx.fillStyle='#3f684d';ctx.fillRect(x-size*.11,y-size*.9,size*.22,size*.9);
-    ctx.fillRect(x-size*.34,y-size*.67,size*.14,size*.41);ctx.fillRect(x-size*.34,y-size*.37,size*.35,size*.12);
-    ctx.fillRect(x+size*.20,y-size*.75,size*.14,size*.44);ctx.fillRect(x,y-size*.42,size*.34,size*.12);
-    ctx.fillStyle='#79905d';ctx.fillRect(x-size*.06,y-size*.86,size*.06,size*.77);return;
+    if(variant%3===0){
+      shape('#a86945',[[-.55,0],[-.42,-.48],[-.18,-.77],[.32,-.72],[.58,-.14],[.45,0]]);
+      shape('#ce9a64',[[-.42,-.48],[-.18,-.77],[.32,-.72],[.12,-.46]]);
+      shape('#85563f',[[.12,-.46],[.32,-.72],[.58,-.14],[.45,0],[.12,0]]);
+      shape('#ae794f',[[-.55,0],[-.42,-.48],[.12,-.46],[.12,0]]);return;
+    }
+    // Six-sided cactus trunk and arms with separate sun/shadow faces.
+    shape('#395c43',[[-.13,0],[-.15,-.91],[-.07,-1.03],[.07,-1.03],[.14,-.90],[.14,0]]);
+    shape('#6e8e59',[[-.13,0],[-.15,-.91],[-.07,-1.03],[0,-.94],[0,0]]);
+    shape('#54704a',[[-.36,-.68],[-.25,-.72],[-.23,-.43],[-.02,-.43],[-.02,-.30],[-.31,-.30],[-.36,-.37]]);
+    shape('#375a45',[[.13,-.49],[.25,-.49],[.25,-.80],[.37,-.83],[.40,-.74],[.39,-.41],[.13,-.36]]);return;
   }
   if(track==='space'){
-    // Faceted lunar crystal posts with cyan highlights.
-    polygon(ctx,'#514c87',[[x-size*.28,y],[x-size*.36,y-size*.49],[x,y-size],[x+size*.36,y-size*.49],[x+size*.24,y]]);
-    polygon(ctx,'#8b83c1',[[x-size*.36,y-size*.49],[x,y-size],[x,y],[x-size*.28,y]]);
-    polygon(ctx,'#93c4db',[[x,y-size],[x+size*.14,y-size*.55],[x,y-size*.34]]);return;
+    shape('#4b5276',[[-.33,0],[-.43,-.50],[0,-1.16],[.38,-.52],[.31,0]]);
+    shape('#8998c9',[[-.43,-.50],[0,-1.16],[0,0],[-.33,0]]);
+    shape('#5f6a9a',[[0,-1.16],[.38,-.52],[.31,0],[0,0]]);
+    shape('#a9d4de',[[0,-1.16],[.17,-.63],[0,-.37]]);return;
   }
-  ctx.fillStyle='#564f35';ctx.fillRect(x-size*.08,y-size*.44,size*.16,size*.44);
-  ctx.fillStyle='#284e40';ctx.fillRect(x-size*.36,y-size*.75,size*.72,size*.45);
-  ctx.fillRect(x-size*.22,y-size,size*.44,size*.4);
-  ctx.fillStyle='#437a50';ctx.fillRect(x-size*.25,y-size*.8,size*.33,size*.35);
-  ctx.fillRect(x-size*.14,y-size*.97,size*.21,size*.28);
+  // Low-poly conifer: several tapered pyramid faces and a shaded trunk.
+  shape('#594a36',[[-.065,0],[-.07,-.66],[.08,-.66],[.08,0]]);
+  for(let i=0;i<3;i++){
+    const top=-1.15+i*.19,bottom=top+.52,wide=.23+i*.07;
+    shape('#345644',[[0,top],[-wide,bottom],[0,bottom-.02]]);
+    shape('#57794e',[[0,top],[0,bottom-.02],[wide*.85,bottom]]);
+    shape('#263f36',[[-wide,bottom],[0,bottom-.02],[wide*.85,bottom],[0,bottom+.07]]);
+  }
 }

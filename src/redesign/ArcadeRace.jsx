@@ -1,10 +1,9 @@
 import React, {useEffect,useRef,useState} from 'react';
 import './ArcadeRace.css';
-import {tracks,drawSky,roadside} from './ArcadeTracks';
+import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
 
 const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const wrap=(x,n)=>((x%n)+n)%n;
 // Alternating sweeps and tighter S-bends; shared path for steering and projection.
 const ROAD_HALF=145;
 const BOOST=265, BOOST_TIME=2, PENALTY_TIME=1;
@@ -60,29 +59,13 @@ function draw(ctx,s){
     const center=W/2+(bend(s.distance+d)-bend(s.distance)-s.lateral*ROAD_HALF)*k*173/ROAD_HALF;
     return {y,center,half:173*k,k};
   };
-  // Inverse perspective sampled per screen row: only ~90 bands, no textures/WebGL.
-  for(let y=HORIZON+1;y<H;y+=2){
-    const k=(y-HORIZON)/101,dist=39/k-20;
-    const z=s.distance+Math.max(0,dist),p=project(Math.max(0,dist));
-    const i=Math.floor(z/9), stripe=i%2===0;
-    ctx.fillStyle=palette.ground[stripe?1:0];ctx.fillRect(0,y,W,2);
-    const half=173*k,center=p.center,r=half*.067;
-    ctx.fillStyle=palette.curb[stripe?1:0];ctx.fillRect(center-half-r,y,2*(half+r),2);
-    ctx.fillStyle=palette.road[stripe?1:0];ctx.fillRect(center-half,y,half*2,2);
-    if(i%4<2){
-      ctx.fillStyle=palette.lane;
-      for(const lane of [-1/3,1/3])ctx.fillRect(center+half*lane-k,y,Math.max(1,2*k),2);
-    }
-    if(wrap(z,LAP)<4){
-      for(let n=0;n<12;n++){ctx.fillStyle=(n+Math.floor(z/2))%2?'#e9e3cc':'#252b2a';ctx.fillRect(center-half+n*half/6,y,half/6+1,2);}
-    }
-  }
+  drawRoad(ctx,s.track,s.distance,project,W,H,HORIZON);
   // Objects ordered far to near to preserve occlusion.
   const objects=[];
   const start=Math.ceil((s.distance+6)/39)*39;
   for(let z=start;z<s.distance+340;z+=39){
     const p=project(z-s.distance),side=Math.floor(z/39)%2?1:-1;
-    objects.push({d:z-s.distance,fn:()=>roadside(ctx,s.track,p.center+side*p.half*1.48,p.y,p.k*54)});
+    objects.push({d:z-s.distance,fn:()=>roadside(ctx,s.track,p.center+side*p.half*1.48,p.y,p.k*67,z-s.distance,Math.floor(z/39))});
   }
   cars.forEach(c=>{
     const absolute=c.offset+c.speed*s.time;
