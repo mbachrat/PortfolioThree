@@ -69,3 +69,6 @@
 
 .race-title-meta .race-personal-best{font-size:clamp(14px,2.1vw,20px);font-weight:700;color:#e4cf8d;line-height:1.05;letter-spacing:.02em}
 @media(max-width:600px){.race-title-meta .race-personal-best{font-size:14px}}
+
+.race-quiz-timer-row{display:flex;align-items:center;gap:8px;width:100%;color:#f3d681;font-size:clamp(11px,1.6vw,14px);font-variant-numeric:tabular-nums}.race-quiz-timer-row b{min-width:3.4ch;text-align:right}.race-quiz-timer{flex:1;height:8px;overflow:hidden;background:#3d4943;border:1px solid #707b6b}.race-quiz-timer>span{display:block;height:100%;background:#f1cf69;transform-origin:left center;transition:transform .06s linear}.race-quiz-timer>span.urgent{background:#ef9d60}
+@media(max-width:600px){.race-quiz-timer-row{gap:5px;font-size:11px}.race-quiz-timer{height:6px}.race-quiz-panel{gap:4px}}

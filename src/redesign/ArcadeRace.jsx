@@ -8,7 +8,7 @@ const W=480,H=270,HORIZON=91, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Alternating sweeps and tighter S-bends; shared path for steering and projection.
 const ROAD_HALF=145;
-const BOOST=265, BOOST_TIME=2, PENALTY_TIME=1;
+const BOOST=265, BOOST_TIME=2, PENALTY_TIME=1, QUIZ_TIME=4;
 const questions=[
   {text:'What kind of engineering did Matthew study?',choices:['Mechanical engineering','Civil engineering'],correct:0},
   {text:'What is Matthew currently building?',choices:['Morning Club','Other Sunday'],correct:1},
@@ -67,19 +67,19 @@ function ArcadeRace({onExit}){
   const canvas=useRef(null),input=useRef({left:false,right:false,brake:false}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
   if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook');
-  const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null);
+  const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME);
   const [pressed,setPressed]=useState({}),[countdown,setCountdown]=useState(3),[bestTimes,setBestTimes]=useState(bestRef.current),[newRecord,setNewRecord]=useState(false);
   const stageTo=useCallback(x=>{mode.current=x;setStage(x);input.current={left:false,right:false,brake:false};setPressed({});},[]);
   function start(){state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setCountdown(3);setNewRecord(false);stageTo('countdown');}
   function chooseTrack(id){state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setNewRecord(false);stageTo('ready');}
   function answer(index){
     const s=state.current;
-    if(mode.current!=='running'||!s.quiz)return;
+    if(mode.current!=='running'||!s.quiz||s.quiz.remaining<=0)return;
     const correct=questions[s.quiz.index].correct===index;
     s.quiz=null;
     if(correct){s.boost=BOOST_TIME;s.penalty=0;s.speed=Math.max(s.speed,BOOST);}
     else{s.penalty=PENALTY_TIME;s.boost=0;s.speed=Math.min(s.speed,80);}
-    input.current={left:false,right:false,brake:false};setPressed({});setQuestion(null);
+    input.current={left:false,right:false,brake:false};setPressed({});setQuestion(null);setQuizTime(0);
     setHud(h=>({...h,speed:Math.round(s.speed),boost:s.boost,penalty:s.penalty}));
   }
   const togglePause=useCallback(()=>{
@@ -100,7 +100,7 @@ function ArcadeRace({onExit}){
     const ctx=canvas.current.getContext('2d',{alpha:false});
     if(!ctx)return;
     ctx.imageSmoothingEnabled=false;
-    let frame=0,last=0,lastHud=0;
+    let frame=0,last=0,lastHud=0,lastQuizHud=0;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const drawCurrent=()=>draw(ctx,state.current);
     drawCurrent();raceSprites.forEach(sprite=>sprite.addEventListener('load',drawCurrent));
@@ -118,7 +118,7 @@ function ArcadeRace({onExit}){
     window.addEventListener('keydown',key);window.addEventListener('keyup',key);
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',visibility);
     function loop(now){
-      const s=state.current,realDt=Math.min(.05,Math.max(0,(now-(last||now))/1000));last=now;
+      const s=state.current,elapsed=Math.max(0,(now-(last||now))/1000),realDt=Math.min(.05,elapsed);last=now;
       const dt=s.quiz?realDt*.12:realDt;
       if(mode.current==='countdown'){
         s.countdown=Math.max(0,s.countdown-realDt);
@@ -133,6 +133,14 @@ function ArcadeRace({onExit}){
           // player's lane while reading so the question does not punish them.
           s.steer=0;
           s.distance=Math.min(LAP*LAPS-1,s.distance+s.speed*dt);
+          s.quiz.remaining=Math.max(0,s.quiz.remaining-elapsed);
+          if(s.quiz.remaining===0){
+            // Timeout is neutral: resume normal racing with no new effect.
+            s.quiz=null;setQuestion(null);setQuizTime(0);
+            input.current={left:false,right:false,brake:false};setPressed({});
+          }else if(now-lastQuizHud>=60){
+            setQuizTime(s.quiz.remaining);lastQuizHud=now;
+          }
         }else{
           s.steer=Number(i.right)-Number(i.left);
           const off=Math.abs(s.lateral)>.82;
@@ -152,7 +160,7 @@ function ArcadeRace({onExit}){
           }
           for(const box of trackPickups[s.track]){
             if(!s.collected.has(box.index)&&oldDistance<=box.z&&s.distance>=box.z-7&&Math.abs(s.lateral-box.lane)<.32){
-              s.collected.add(box.index);s.quiz={index:box.index};setQuestion(box.index);
+              s.collected.add(box.index);s.quiz={index:box.index,remaining:QUIZ_TIME};setQuestion(box.index);setQuizTime(QUIZ_TIME);lastQuizHud=now;
               input.current={left:false,right:false,brake:false};setPressed({});break;
             }
           }
@@ -186,6 +194,7 @@ function ArcadeRace({onExit}){
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
         {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
           <p>QUESTION BOX · SLOW MOTION</p>
+          <div className="race-quiz-timer-row"><div className="race-quiz-timer" role="progressbar" aria-label="Time remaining to answer" aria-valuemin={0} aria-valuemax={QUIZ_TIME} aria-valuenow={Math.round(quizTime*10)/10}><span className={quizTime<1?'urgent':''} style={{transform:'scaleX('+clamp(quizTime/QUIZ_TIME,0,1)+')'}}/></div><b>{quizTime.toFixed(1)}s</b></div>
           <h2>{activeQuestion.text}</h2>
           <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
           <span>Correct answer = 2s boost</span>
