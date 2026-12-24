@@ -7,12 +7,12 @@
 .splash{display:grid;place-items:center;overflow:hidden;background:var(--charcoal);height:100vh;height:100svh}
 .silk-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .canvas-ripple-fallback{position:absolute;width:100%;height:100%;inset:0;display:block;opacity:0;pointer-events:none}
-.splash .wordmark{padding:0 1em;background:none;border:0;position:relative;z-index:2;color:var(--paper);cursor:pointer;display:flex;align-items:center;transform-origin:49% 51%;transition:transform 1.08s cubic-bezier(.72,0,.85,.4),filter 1.8s cubic-bezier(.42,0,.58,1);outline-offset:12px}
-.splash:not(.entering) .wordmark:is(:hover,:focus-visible){transition:transform 1.08s cubic-bezier(.72,0,.85,.4),filter 2.1s cubic-bezier(.42,0,.58,1);filter:drop-shadow(0 0 5px rgba(234,232,223,.40)) drop-shadow(0 0 17px rgba(234,232,223,.23))}
+.splash .wordmark{padding:0 1em;background:none;border:0;position:relative;z-index:2;color:var(--paper);cursor:pointer;display:flex;align-items:center;transform-origin:49% 51%;transform:translateZ(0);will-change:transform,opacity;backface-visibility:hidden;transition:filter 1.8s cubic-bezier(.42,0,.58,1);outline-offset:12px}
+.splash:not(.entering) .wordmark:is(:hover,:focus-visible){transition:filter 2.1s cubic-bezier(.42,0,.58,1);filter:drop-shadow(0 0 5px rgba(234,232,223,.40)) drop-shadow(0 0 17px rgba(234,232,223,.23))}
 .wordmark-text{font-family:Pacifico,cursive;font-size:clamp(30px,5.3vw,82px);line-height:1.25;white-space:nowrap;letter-spacing:-.025em}
 .trademark{font-family:Arial,sans-serif;font-size:clamp(7px,.8vw,12px);font-weight:700;border:1px solid currentColor;border-radius:50%;padding:.15em .4em;margin-left:.55em;align-self:flex-start;margin-top:.9em}
-.ivory-reveal{position:absolute;inset:0;pointer-events:none;background:var(--paper);opacity:0;z-index:3;transition:opacity .28s .76s}
-.entering .wordmark{transform:scale(48)}
+.ivory-reveal{position:absolute;inset:0;pointer-events:none;background:var(--paper);opacity:0;z-index:3;will-change:opacity;transition:opacity .38s .27s cubic-bezier(.4,0,.2,1)}
+.splash.entering .wordmark{transform:translateZ(0) scale(6.5);filter:none;opacity:0;pointer-events:none;transition:transform .72s cubic-bezier(.22,.62,.28,1),opacity .22s .38s ease-out}
 .entering .ivory-reveal{opacity:1}
 .paper{background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:92px 7% 65px}
 .portfolio-nav{position:absolute;top:0;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:clamp(28px,4vw,64px);padding:24px 12px;z-index:10;color:var(--charcoal)}

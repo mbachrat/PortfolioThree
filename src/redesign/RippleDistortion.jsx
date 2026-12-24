@@ -374,6 +374,8 @@ const RippleDistortion = ({
     let previousTime = 0;
 
     const loop = now => {
+      // On entry, freeze the last rendered surface instead of competing with the page transition.
+      if (!configRef.current.enabled) { raf = 0; return; }
       if (resizePending) {
         resizePending = false;
         resize();

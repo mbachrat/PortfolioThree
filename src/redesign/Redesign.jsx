@@ -32,7 +32,7 @@ function Splash() {
     if (entering) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { navigate('/about', { state: { fromSplash: true } }); return; }
     setEntering(true);
-    timer.current = setTimeout(() => navigate('/about', { state: { fromSplash: true } }), 1050);
+    timer.current = setTimeout(() => navigate('/about', { state: { fromSplash: true } }), 760);
   };
   return <main className={'splash' + (entering ? ' entering' : '')}>
     <SilkBackdrop paused={entering}/>
