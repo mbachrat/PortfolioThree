@@ -4,7 +4,7 @@ import ArcadeVictory from './ArcadeVictory';
 import {tracks,drawSky,drawRoad,roadside} from './ArcadeTracks';
 import {raceSprites,drawPlayer,drawRival} from './ArcadeCars';
 import {readWorldRecords,submitWorldRecord,recordDate} from './ArcadeLeaderboard';
-import {readBestTimes,saveBestTimes,rivalsDistance,questionBox,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
+import {readBestTimes,saveBestTimes,rivalsDistance,createRivals,playerPlace,questionBox,updateDrivingEffects,drawSmoke,drawSpeedLines} from './ArcadeEffects';
 
 const W=480,H=270, LAP=1500, LAPS=3, MAX=200;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -22,13 +22,8 @@ const questions=[
 // Two pickups per lap, alternating sides. The first sits on a gentler bend.
 const pickups=questions.map((_,i)=>({z:Math.floor(i/2)*LAP+(i%2?1050:300),lane:[-.10,.42,.42,-.42,-.42,.42][i],index:i}));
 const trackPickups={overlook:pickups,desert:pickups,space:pickups.map((b,i)=>i===0?{...b,lane:.50}:b)};
-const fresh=(track='overlook')=>({track,distance:0,speed:0,lateral:.35,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set(),countdown:3,go:0,bank:0,smoke:[],smokeCarry:0,smokeSerial:0});
+const fresh=(track='overlook',racing=false)=>({track,rivals:createRivals(LAP*LAPS,racing?Math.random:null),distance:0,speed:0,lateral:.35,time:0,steer:0,hit:0,boost:0,penalty:0,quiz:null,collected:new Set(),countdown:3,go:0,bank:0,smoke:[],smokeCarry:0,smokeSerial:0});
 const initialHud=()=>({speed:0,lap:1,time:0,place:4,off:false,boost:0,penalty:0,go:false});
-const cars=[
-  {offset:7,speed:148,lane:-.35,model:'coupe'},
-  {offset:23,speed:163,lane:.35,model:'sports'},
-  {offset:23,speed:177,lane:-.35,model:'hatch'},
-];
 function draw(ctx,s){
   // Keep a fixed low-res width, but adapt the camera to the screen aspect
   // without stretching the sprites or cropping the driving lanes.
@@ -53,7 +48,7 @@ function draw(ctx,s){
     const p=project(z-s.distance),side=Math.floor(z/39)%2?1:-1;
     objects.push({d:z-s.distance,fn:()=>roadside(ctx,s.track,p.center+side*p.half*1.48,p.y,p.k*67,z-s.distance,Math.floor(z/39))});
   }
-  cars.forEach(c=>{
+  s.rivals.forEach(c=>{
     const absolute=rivalsDistance(c,s.time);
     const d=absolute-s.distance;
     if(d>5&&d<340){const p=project(d);objects.push({d,fn:()=>drawRival(ctx,p.center+c.lane*p.half,p.y,50*p.k,c.model)});}
@@ -83,7 +78,8 @@ function MapPreview({track}){
   return <canvas className="race-map-preview" width={W} height={H} ref={ref} aria-hidden="true"/>;
 }
 function ArcadeRace({onExit}){
-  const canvas=useRef(null),joystick=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(fresh()),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  const canvas=useRef(null),joystick=useRef(null),pointer=useRef(null),input=useRef({left:false,right:false,brake:false,analog:0}),state=useRef(null),mode=useRef('ready'),resumeMode=useRef('running'),bestRef=useRef(null);
+  if(state.current===null)state.current=fresh();
   if(bestRef.current===null)bestRef.current=readBestTimes();
   const [trackId,setTrackId]=useState('overlook'),[victoryOpen,setVictoryOpen]=useState(false),[winner,setWinner]=useState('bmw');
   const [stage,setStage]=useState('ready'),[hud,setHud]=useState(initialHud),[question,setQuestion]=useState(null),[quizTime,setQuizTime]=useState(QUIZ_TIME),[quizReveal,setQuizReveal]=useState(false);
@@ -102,7 +98,7 @@ function ArcadeRace({onExit}){
     if(!(mode.current==='countdown'&&x==='running'))resetInput();
     mode.current=x;setStage(x);
   },[resetInput]);
-  function start(){setVictoryOpen(false);state.current=fresh(trackId);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
+  function start(){setVictoryOpen(false);state.current=fresh(trackId,true);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
   function chooseTrack(id){setVictoryOpen(false);state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
   const answer=useCallback((index)=>{
     const s=state.current;
@@ -126,8 +122,8 @@ function ArcadeRace({onExit}){
     }else setNewRecord(false);
     // Use the same standings as the HUD, and identify the real leading
     // rival if the player did not win. Every finish gets a celebration.
-    const ahead=cars.filter(c=>rivalsDistance(c,s.time)>s.distance)
-      .sort((a,b)=>rivalsDistance(b,s.time)-rivalsDistance(a,s.time));
+    const ahead=s.rivals.filter(c=>c.finishTime<s.time)
+      .sort((a,b)=>a.finishTime-b.finishTime);
     setWinner(ahead[0]?.model||'bmw');setVictoryOpen(true);
     stageTo('finished');
     // Submit only actual completed races; local bests remain available offline.
@@ -230,7 +226,7 @@ function ArcadeRace({onExit}){
           s.lateral=clamp(s.lateral+s.steer*dt*steeringRate-curveDisplacement,-1.55,1.55);
           s.distance=nextDistance;
           s.hit=Math.max(0,s.hit-dt);s.boost=Math.max(0,s.boost-dt);s.penalty=Math.max(0,s.penalty-dt);
-          if(s.hit===0)for(const c of cars){
+          if(s.hit===0)for(const c of s.rivals){
             const d=rivalsDistance(c,s.time)-s.distance;
             if(d>0&&d<13&&Math.abs(c.lane-s.lateral)<.26){s.speed*=.58;s.hit=.7;break;}
           }
@@ -244,7 +240,7 @@ function ArcadeRace({onExit}){
         }
         updateDrivingEffects(s,dt,!s.quiz&&i.brake,reduced);
         if(now-lastHud>100 || mode.current==='finished'){
-          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:1+cars.filter(c=>rivalsDistance(c,s.time)>s.distance).length,off:Math.abs(s.lateral)>.82,boost:s.boost,penalty:s.penalty,go:s.go>0});
+          setHud({speed:Math.round(s.speed),lap:Math.min(LAPS,Math.floor(s.distance/LAP)+1),time:s.time,place:playerPlace(s.rivals,s.distance,s.time,LAP*LAPS),off:Math.abs(s.lateral)>.82,boost:s.boost,penalty:s.penalty,go:s.go>0});
           lastHud=now;
         }
       }

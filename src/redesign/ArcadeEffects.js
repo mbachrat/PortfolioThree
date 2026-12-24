@@ -9,9 +9,45 @@ export function readBestTimes(){
   }catch{return {};}
 }
 export function saveBestTimes(times){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(times));}catch{}}
+// Every race gets independent, overlapping pace ranges. A Lamborghini
+// has a modest edge on average, not a guaranteed win. Keep the two-by-two
+// starting grid and the player's driving/boost physics unchanged.
+const rivalGrid=[
+  {offset:7,lane:-.35,model:'coupe',min:168,max:189,preview:148},
+  {offset:23,lane:.35,model:'sports',min:172,max:192,preview:163},
+  {offset:23,lane:-.35,model:'hatch',min:169,max:190,preview:177},
+];
 export function rivalsDistance(car,t){
-  const acceleration=75,ramp=car.speed/acceleration;
-  return car.offset+(t<ramp ? .5*acceleration*t*t : car.speed*t-.5*car.speed*ramp);
+  const acceleration=car.acceleration,ramp=car.speed/acceleration;
+  if(t<ramp)return car.offset+.5*acceleration*t*t;
+  const elapsed=t-ramp;
+  // Integrate modest pace changes analytically. The value is independent
+  // of frame rate, so slow motion and pause treat all cars consistently.
+  const variation=car.amplitude?car.amplitude/car.frequency*(car.cosPhase-Math.cos(car.phase+elapsed*car.frequency)):0;
+  return car.offset+.5*car.speed*ramp+car.speed*elapsed+variation;
+}
+function finishTime(car,length){
+  let low=0,high=length/car.speed+8;
+  for(let i=0;i<26;i++){
+    const mid=(low+high)/2;
+    if(rivalsDistance(car,mid)<length)low=mid;else high=mid;
+  }
+  return (low+high)/2;
+}
+export function createRivals(length,random=null){
+  return rivalGrid.map(({offset,lane,model,min,max,preview})=>{
+    const phase=random?random()*Math.PI*2:0;
+    const car={offset,lane,model,
+      speed:random?min+(max-min)*random():preview,
+      acceleration:random?(model==='sports'?75:71)+12*random():75,
+      amplitude:random?2+3*random():0,
+      frequency:random?Math.PI*2/(7+4*random()):1,
+      phase,cosPhase:Math.cos(phase)};
+    return {...car,finishTime:finishTime(car,length)};
+  });
+}
+export function playerPlace(rivals,distance,time,length){
+  return 1+rivals.filter(car=>distance>=length?car.finishTime<time:rivalsDistance(car,time)>distance).length;
 }
 export function questionBox(ctx,x,y,size){
   if(size<3)return;
