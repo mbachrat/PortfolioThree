@@ -137,7 +137,10 @@ function Projects() {
       <button className="carousel-arrow arrow-next" aria-label="Next project" onClick={() => change(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </section>
     <section className="project-details" aria-live="polite" key={active.name}>
-      <div className="project-description"><h2>{active.name}</h2><p>{active.description}</p><div className="project-links">{active.car ? <button className="race-launch" onClick={() => {stopProjectClick();setRacing(true);}}>Race ↗</button> : <><a href={active.url} target="_blank" rel="noreferrer">View project ↗</a>{active.overview !== active.url && <a href={active.overview} target="_blank" rel="noreferrer">Overview ↗</a>}</>}</div></div>
+      <div className="project-description"><h2>{active.name}</h2><p>{active.description}</p><div className="project-links">{active.car ? <button className="race-launch" onClick={() => {stopProjectClick();setRacing(true);}}><svg className="race-flag-icon" viewBox="0 0 40 28" aria-hidden="true" focusable="false">
+        <g transform="translate(20 26) rotate(-28)"><path d="M0 0V-22" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/><path d="M0-22H-12V-13H0Z" fill="#fff5d8" stroke="currentColor" strokeWidth=".65"/><path d="M-12-22h3v3h-3zm6 0h3v3h-3zm-3 3h3v3h-3zm6 0h3v3h-3zm-9 3h3v3h-3zm6 0h3v3h-3z" fill="currentColor"/></g>
+        <g transform="translate(20 26) rotate(28)"><path d="M0 0V-22" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/><path d="M0-22H12V-13H0Z" fill="#fff5d8" stroke="currentColor" strokeWidth=".65"/><path d="M0-22h3v3H0zm6 0h3v3H6zm-3 3h3v3H3zm6 0h3v3H9zm-9 3h3v3H0zm6 0h3v3H6z" fill="currentColor"/></g>
+      </svg><span>Race</span><span className="race-launch-arrow" aria-hidden="true">↗</span></button> : <><a href={active.url} target="_blank" rel="noreferrer">View project ↗</a>{active.overview !== active.url && <a href={active.overview} target="_blank" rel="noreferrer">Overview ↗</a>}</>}</div></div>
       <dl className="project-stats">{(active.stats || [['Type',active.type],['Year',active.year],['Stack',active.stack]]).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </section>
   </main>;

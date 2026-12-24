@@ -125,8 +125,13 @@
 .garage .car-card:after{display:none}
 .showroom-car{display:block;width:115%;height:auto;max-height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 24px 18px #0009)}
 .garage .car-card.active{transform:translate(-50%,-49%);filter:none}
-.garage .race-launch{font:clamp(13px,1.15vw,17px) 'Courier Prime','Courier New',monospace;background:var(--paper);color:#131817;border:0;border-radius:0;padding:10px 20px;text-transform:uppercase;cursor:pointer;min-height:44px}
-.garage .race-launch:hover,.garage .race-launch:focus-visible{background:#fff}
+.garage .race-launch{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 clamp(15px,1.4vw,19px) 'Courier Prime','Courier New',monospace;background:#f2d58b;color:#151d1b;border:1px solid #ffebae;border-bottom:3px solid #ad8c48;border-radius:0;padding:8px 17px 8px 13px;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;min-height:48px;box-shadow:0 3px 0 #0b110f;transition:background-color .16s ease,transform .16s ease}
+.garage .race-launch:hover,.garage .race-launch:focus-visible{background:#fff1bc}
+.garage .race-launch:focus-visible{outline:2px solid #fff1bc;outline-offset:4px}
+.garage .race-launch:active{transform:translateY(2px);box-shadow:none}
+.race-launch .race-flag-icon{width:37px;height:28px;flex:none;display:block}
+.race-launch .race-launch-arrow{font-size:1.05em;margin-left:4px;line-height:1}
+@media(prefers-reduced-motion:reduce){.garage .race-launch{transition:none}}
 .race-loading{height:100svh;background:#0c1011;color:#eae8df;display:grid;place-items:center;font:18px 'Courier Prime',monospace}
 
 .garage .car-card .showroom-car{width:100%;max-width:100%;max-height:100%;}
