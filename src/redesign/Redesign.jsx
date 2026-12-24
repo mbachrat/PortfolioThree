@@ -62,7 +62,7 @@ function About() {
   </main>;
 }
 function Archives() {
-  return <main className="paper archive-paper"><Navigation/>
+  return <main className="paper archive-paper"><Navigation dark/>
     <ArchiveFolder archives={archives}/>
   </main>;
 }

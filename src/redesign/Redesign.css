@@ -100,3 +100,11 @@
 .archive-file-number{margin-top:auto;font-size:max(9px,calc(8px * var(--folder-scale)));text-align:right;color:#77736b;}
 .archive-folder-caption{margin:24px 0 0;color:#716b60;font:14px 'Courier Prime','Courier New',monospace;}
 @media(max-width:700px){.archive-folder-area{min-height:60svh;padding-top:45px}.archive-file-heading{letter-spacing:0}.archive-folder-caption{font-size:13px;margin-top:18px}}
+
+/* A nostalgic desktop backdrop, scoped exclusively to Pre-AI. */
+.archive-paper{background:#317bba url('../assets/images/WindowsXPBliss.jpg') center center/cover no-repeat;}
+.archive-paper:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,25,48,.23),transparent 18%);}
+.archive-paper .portfolio-nav{color:#fff;text-shadow:0 1px 6px rgba(0,21,49,.75);}
+.archive-paper .portfolio-nav a{opacity:.9}
+.archive-paper .portfolio-nav a.active,.archive-paper .portfolio-nav a:hover,.archive-paper .portfolio-nav .home-mark{opacity:1}
+.archive-paper .archive-folder-caption{color:#fff;text-shadow:0 1px 4px #192824,0 1px 8px #192824;}
