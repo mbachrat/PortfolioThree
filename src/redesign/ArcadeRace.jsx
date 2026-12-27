@@ -98,7 +98,7 @@ function ArcadeRace({onExit}){
     if(!(mode.current==='countdown'&&x==='running'))resetInput();
     mode.current=x;setStage(x);
   },[resetInput]);
-  function start(){setVictoryOpen(false);state.current=fresh(trackId,true);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('countdown');}
+  function start(){setVictoryOpen(false);state.current=fresh(trackId,true);setHud(initialHud());setQuestion(null);setQuizReveal(false);setCountdown(3);setNewRecord(false);setNewWorldRecord(false);stageTo('instructions');}
   function chooseTrack(id){setVictoryOpen(false);state.current=fresh(id);setTrackId(id);setHud(initialHud());setQuestion(null);setQuizReveal(false);setNewRecord(false);setNewWorldRecord(false);stageTo('ready');}
   const answer=useCallback((index)=>{
     const s=state.current;
@@ -260,12 +260,13 @@ function ArcadeRace({onExit}){
   const activeQuestion=question==null?null:questions[question];
   const time=hud.time.toFixed(1).padStart(4,'0'),place=['','1st','2nd','3rd','4th'][hud.place];
   const menu=stage==='ready'||stage==='finished';
+  const instructions=stage==='instructions';
   return <main className="arcade-race race-fullscreen">
     <section className="race-console" aria-label="Retro arcade racing game">
       <div className={'race-screen'+(menu?' race-menu-screen':'')}>
         <canvas ref={canvas} width={W} height={H} aria-label="Pixel-art racing circuit"/>
-        {!menu&&<div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>}
-        {!menu&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
+        {!menu&&!instructions&&<div className="race-hud"><div><small>SPD</small> <b>{String(hud.speed).padStart(3,'0')}</b><small>KM/H</small></div><div><small>LAP</small> <b>{hud.lap}/{LAPS}</b></div><div><small>POS</small> <b>{place}</b></div><div><small>TIME</small> <b>{time}</b></div></div>}
+        {!menu&&!instructions&&<button className="race-pause-button" onClick={togglePause} aria-label={stage==='paused'?'Resume race':'Pause race'}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{stage==='paused'?<path d="M8 4l12 8-12 8z" fill="currentColor"/>:<><rect x="5" y="4" width="5" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1" fill="currentColor"/></>}</svg></button>}
         {(stage==='running'||stage==='countdown')&&<div ref={joystick} className="race-joystick" role="slider" aria-label="Steering joystick" aria-valuemin={-100} aria-valuemax={100} aria-valuenow={0} aria-orientation="horizontal" tabIndex={0} onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={releaseStick} onPointerCancel={releaseStick} onLostPointerCapture={releaseStick}><span className="race-joystick-left" aria-hidden="true">‹</span><span className="race-joystick-right" aria-hidden="true">›</span><span className="race-joystick-thumb" style={{transform:'translate(calc(-50% + var(--stick-offset, 0%)),-50%)'}} aria-hidden="true"/></div>}
         {stage==='running'&&!activeQuestion&&(hud.penalty>0?<span className="race-offroad race-penalty">WRONG ANSWER · SLOW DOWN</span>:hud.boost>0?<span className="race-offroad race-boost">BOOST · {hud.boost.toFixed(1)}s</span>:hud.off?<span className="race-offroad">OFF ROAD</span>:null)}
         {stage==='running'&&activeQuestion&&<div className="race-overlay race-quiz-overlay"><div className="race-overlay-panel race-quiz-panel" role="group" aria-label="Trivia question">
@@ -275,6 +276,25 @@ function ArcadeRace({onExit}){
           <div className="race-quiz-options">{activeQuestion.choices.map((choice,i)=><button key={choice} disabled={quizReveal} className={quizReveal?(i===activeQuestion.correct?'quiz-correct-reveal':'quiz-muted-reveal'):undefined} onPointerUp={e=>{if(e.pointerType==='touch'||e.pointerType==='pen'){const r=e.currentTarget.getBoundingClientRect();if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)answer(i);}}} onClick={()=>answer(i)}><small>{i+1}.</small> {choice}</button>)}</div>
           <span role={quizReveal?'status':undefined}>{quizReveal?'TIME UP · CORRECT ANSWER HIGHLIGHTED':'Correct answer = 2s boost'}</span>
         </div></div>}
+        {instructions&&<div className="race-overlay race-instructions-overlay"><section className="race-overlay-panel race-instructions-panel" role="dialog" aria-modal="true" aria-labelledby="race-instructions-title">
+          <p>DRIVER BRIEFING · {tracks[trackId].name}</p>
+          <h2 id="race-instructions-title">How to race</h2>
+          <div className="race-instructions-keyboard">
+            <div className="race-keyboard-graphic" aria-label="Left and right arrow keys">
+              <div><kbd>←</kbd><small>LEFT</small></div><div><kbd>→</kbd><small>RIGHT</small></div>
+            </div>
+            <p className="race-instructions-copy">Use the left and right arrow keys or A / D to steer.</p>
+          </div>
+          <div className="race-instructions-touch">
+            <div className="race-control-preview" aria-hidden="true">
+              <div className="race-control-preview-road"/><div className="race-control-preview-stick"><i>‹</i><b/><i>›</i></div>
+              <span>STEERING STICK</span>
+            </div>
+            <p className="race-instructions-copy">Drag the joystick at the bottom left of the screen left or right to steer.</p>
+          </div>
+          <div className="race-auto-throttle"><strong>AUTO THROTTLE</strong><span>Your car accelerates automatically.</span></div>
+          <button className="race-instructions-start" onClick={()=>stageTo('countdown')} autoFocus>Got it <span aria-hidden="true">→</span></button>
+        </section></div>}
         {stage==='countdown'&&<div className="race-countdown" role="status" aria-label={'Race starts in '+countdown}>
           <div className="race-lights" aria-hidden="true">{[3,2,1].map(n=><i key={n} className={countdown<=n?'lit':''}/>)}</div><strong>{countdown}</strong><span>GET READY</span>
         </div>}

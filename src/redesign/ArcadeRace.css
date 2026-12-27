@@ -165,3 +165,30 @@
 @media(max-width:600px) and (orientation:portrait){.race-menu-track .race-map-preview{width:45px;height:40px}}
 @media(max-height:500px) and (orientation:landscape){.race-menu-track .race-map-preview{width:44px;height:34px}}
 @media(max-width:350px){.race-menu-track .race-map-preview{width:35px;height:31px}}
+
+/* Briefing follows the exact same breakpoint as the in-race steering stick. */
+.race-fullscreen .race-instructions-overlay{z-index:6;background:#10191dc9;padding:calc(12px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px));overflow:auto;touch-action:pan-y}
+.race-fullscreen .race-instructions-panel{width:min(100%,440px);max-width:100%;padding:clamp(18px,3vw,30px);gap:16px;border:1px solid #7a8c80;box-shadow:6px 6px #05070885;background:#111b20f5}
+.race-instructions-panel h2{font-size:clamp(26px,5vw,38px);letter-spacing:-.04em;font-family:Arial,sans-serif}
+.race-instructions-keyboard,.race-instructions-touch{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+.race-instructions-touch{display:none}
+.race-keyboard-graphic{display:flex;justify-content:center;gap:12px;align-items:center;padding:4px}
+.race-keyboard-graphic>div{display:grid;justify-items:center;gap:7px}
+.race-keyboard-graphic kbd{display:grid;place-items:center;width:65px;height:57px;font-size:32px;line-height:1;font-family:inherit;background:#303b38;color:#f4edcf;border:1px solid #929e90;border-bottom:4px solid #6a7971;box-shadow:0 3px #050708}
+.race-keyboard-graphic small{font-size:11px;letter-spacing:.1em;color:#b5c5b9}
+.race-instructions-panel .race-instructions-copy{font-size:14px;letter-spacing:0;line-height:1.4;color:#eae8df;max-width:310px}
+.race-control-preview{width:min(100%,230px);height:104px;position:relative;overflow:hidden;border:1px solid #778b80;background:linear-gradient(#253f48 0 43%,#414e3e 43% 100%);box-shadow:3px 3px #050708}
+.race-control-preview-road{position:absolute;inset:43% 0 0;background:#58615c;clip-path:polygon(43% 0,57% 0,95% 100%,5% 100%)}
+.race-control-preview-road:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 15px,#dfd8bc 15px 25px);clip-path:polygon(49% 0,51% 0,52% 100%,48% 100%)}
+.race-control-preview-stick{position:absolute;bottom:7px;left:8px;width:58px;height:58px;border-radius:50%;background:#101b1d65;border:2px solid #f2d58b;color:#f2d58b;display:flex;align-items:center;justify-content:space-between;padding:3px;font-size:20px}
+.race-control-preview-stick i{font-style:normal}
+.race-control-preview-stick b{width:27px;height:27px;border:1.5px solid #f4edcf;border-radius:50%;background:#eae8df65;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.race-control-preview>span{position:absolute;bottom:12px;left:74px;color:#f2d58b;text-shadow:1px 1px #111;letter-spacing:.03em;font-size:10px}
+.race-auto-throttle{display:grid;gap:5px;width:100%;padding:11px;background:#263231;border:1px solid #59695f}
+.race-auto-throttle strong{font-size:12px;letter-spacing:.1em;color:#f2d58b}
+.race-auto-throttle span{font-size:13px;line-height:1.3}
+.race-fullscreen .race-instructions-start{width:100%;background:#f2d58b;color:#18201d;border-bottom-color:#a9955c;min-height:48px;font-weight:bold}
+.race-fullscreen .race-instructions-start:hover{background:#fff1bd}
+.race-fullscreen .race-instructions-start:focus-visible{outline:2px solid #f2d58b;outline-offset:3px}
+@media(pointer:coarse),(max-width:760px){.race-instructions-keyboard{display:none}.race-instructions-touch{display:flex}}
+@media(max-height:500px) and (orientation:landscape){.race-fullscreen .race-instructions-panel{padding:12px 18px;gap:8px}.race-instructions-panel h2{font-size:24px}.race-instructions-keyboard,.race-instructions-touch{flex-direction:row;gap:12px;justify-content:center}.race-control-preview{width:156px;height:82px;flex:none}.race-control-preview>span{font-size:8px;left:72px}.race-keyboard-graphic kbd{width:50px;height:41px;font-size:25px}.race-instructions-panel .race-instructions-copy{font-size:12px;text-align:left}.race-auto-throttle{padding:7px;gap:3px}.race-fullscreen .race-instructions-start{min-height:42px}}
